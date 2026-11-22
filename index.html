@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v10 · noviembre 2026";
+const VERSION = "v11 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -749,6 +749,18 @@ function nombreFestivo(fs, m, d) {
 function festivosDelMes(fs, m) {
   return (fs || []).filter(f => f.mes === m).sort((a, b) => a.dia - b.dia);
 }
+/* Reparte las horas de un turno entre el día en que empieza y el siguiente,
+   por reloj. El art. 32.d del convenio paga el plus "en función de las horas
+   efectivas de trabajo en domingos y/o festivos": una hora cuenta para el día
+   natural en que cae, no para el día en que empieza el turno. */
+function horasPorDia(t) {
+  if (!t || !(t.horas > 0)) return [0, 0];
+  if (!t.inicio) return [t.horas, 0];
+  const q = t.inicio.split(":").map(Number);
+  const ini = q[0] * 60 + (q[1] || 0);
+  const h1 = Math.min(t.horas, Math.max(0, (1440 - ini) / 60));
+  return [h1, Math.max(0, t.horas - h1)];
+}
 function horasNocturnasTurno(t) {
   if (!t || !t.horas || !t.inicio) return 0;
   const p = t.inicio.split(":").map(Number);
@@ -953,12 +965,22 @@ function HojaLimpieza({
    Se usa dos veces: para el mes en curso (jornada, días, exceso) y para el
    mes anterior, de donde salen los pluses variables cuando la empresa los
    abona de un mes para otro. */
-function horasDelMes(year, mes, cuadranteMes, turnos, festivos) {
+function horasDelMes(year, mes, cuadranteMes, turnos, festivos, codigoPrevio) {
   const nd = daysInMonth(year, mes);
   let horasTrabajadas = 0,
     horasNocturnas = 0,
     horasDomingo = 0,
     horasFestivo = 0;
+  /* Domingo y festivo por reloj; el festivo prevalece sobre el domingo. */
+  const acumula = (h, d, dia) => {
+    if (!(h > 0)) return;
+    if (esFestivo(festivos, mes, dia)) horasFestivo += h;
+    else if (weekday(year, mes, dia) === 0) horasDomingo += h;
+  };
+  /* Turno del último día del mes anterior que sigue en el día 1 de este mes. */
+  if (codigoPrevio && turnos[codigoPrevio]) {
+    acumula(horasPorDia(turnos[codigoPrevio])[1], 0, 1);
+  }
   let diasTrabajados = 0,
     diasVacacion = 0,
     diasExceso = 0;
@@ -973,8 +995,11 @@ function horasDelMes(year, mes, cuadranteMes, turnos, festivos) {
       diasTrabajados++;
       horasTrabajadas += t.horas;
       horasNocturnas += horasNocturnasTurno(t);
-      if (fest) horasFestivo += t.horas; // festivo prevalece sobre domingo
-      else if (wd === 0) horasDomingo += t.horas;
+      const pd = horasPorDia(t);
+      acumula(pd[0], 0, d);
+      /* Lo que pasa de medianoche cuenta en el día siguiente; si el turno es
+         del último día del mes, ese tramo pertenece al mes siguiente. */
+      if (d < nd) acumula(pd[1], 0, d + 1);
     }
   }
   return {
@@ -1002,7 +1027,7 @@ function plusesVariables(horas, par) {
   };
 }
 function calcularMes(year, mes, cuadranteMes, turnos, p, horaExtraAbonada, incluirPaga, liquidacionVac, previo) {
-  const act = horasDelMes(year, mes, cuadranteMes, turnos, p.festivos);
+  const act = horasDelMes(year, mes, cuadranteMes, turnos, p.festivos, previo && previo.ultimoCodigo);
   const horasTrabajadas = act.horasTrabajadas;
   const diasTrabajados = act.diasTrabajados;
   const diasVacacion = act.diasVacacion;
@@ -1263,6 +1288,13 @@ function periodoLiquidacion(year, offset) {
   return filas; // offset 0: septiembre→agosto trabajados; offset -1: los que se cobran en esos meses
 }
 
+/* Código de turno del último día de un mes (para el tramo que pasa de medianoche). */
+function codigoUltimoDia(cuadrante, year, mes, anio) {
+  const y = anio === undefined ? year : anio;
+  const cm = cuadrante && cuadrante[y] && cuadrante[y][mes];
+  return cm ? cm[daysInMonth(y, mes) - 1] || null : null;
+}
+
 /* Una ventana de doce meses. El Acuerdo habla de "lo percibido" entre
    septiembre y agosto; con el desfase de un mes, los meses cobrados en esa
    ventana son los trabajados un mes antes, así que se calculan las dos. */
@@ -1271,7 +1303,7 @@ function ventanaLiquidacion(year, offset, cuadrante, turnos, parametros, fnParam
     const par = parametros[f.year] || fnParametrosBase(f.year);
     const cuadAnio = cuadrante[f.year] || {};
     const cm = cuadAnio[f.mes];
-    const h = horasDelMes(f.year, f.mes, cm, turnos, par.festivos);
+    const h = horasDelMes(f.year, f.mes, cm, turnos, par.festivos, codigoUltimoDia(cuadrante, f.year, f.mes - 1 || 12, f.mes === 1 ? f.year - 1 : f.year));
     const pv = plusesVariables(h, par);
     /* Cláusula 4 del Acuerdo: solo nocturnidad y festividad. Los domingos
        quedan fuera, igual que la actividad y la turnicidad. */
@@ -5003,8 +5035,8 @@ function TabAnio({
       marginTop: 8
     }
   }, /*#__PURE__*/React.createElement(Aviso, {
-    tipo: "error"
-  }, "Por encima de las 80 horas anuales del art. 28 del convenio y del art. 35.2 del ET. Matiz: el art. 35.2 excluye del tope las horas compensadas con descanso en los cuatro meses siguientes. Si se compensan con libranzas en plazo, no computan."))), /*#__PURE__*/React.createElement(Titulo, {
+    tipo: "info"
+  }, "Tu exceso sobre la jornada anual pasa de 80 horas. Son dos cosas distintas: el exceso es una diferencia de calendario, y el tope de 80 horas extraordinarias al año (art. 28 del convenio y art. 35.2 del ET) cuenta solo las que acaben siendo horas extra. Las horas que pasan de la jornada se compensan con descanso retribuido o se pagan como extra (art. 35.1 ET), y las compensadas con descanso en los cuatro meses siguientes no cuentan para el tope. Por eso este aviso no significa que se haya superado el tope: depende de cuántas de esas horas queden sin compensar. El art. 28 del convenio limita además a 2 horas extra diarias."))), /*#__PURE__*/React.createElement(Titulo, {
     texto: "Los doce meses",
     color: C.grafito
   }), /*#__PURE__*/React.createElement("div", {
@@ -5755,10 +5787,13 @@ function App() {
     const pm = m === 1 ? 12 : m - 1;
     const cm = (cuadrante[py] || {})[pm];
     const par = parametros[py] || parametrosBase(py);
+    const ppy = pm === 1 ? py - 1 : py;
+    const ppm = pm === 1 ? 12 : pm - 1;
     return {
       year: py,
       mes: pm,
-      horas: cm ? horasDelMes(py, pm, cm, turnos, par.festivos) : null,
+      ultimoCodigo: codigoUltimoDia(cuadrante, py, pm, py),
+      horas: cm ? horasDelMes(py, pm, cm, turnos, par.festivos, codigoUltimoDia(cuadrante, ppy, ppm, ppy)) : null,
       heImporte: importeHE((horasExtra[py] || {})[pm], par.horaExtraValor)
     };
   }, [cuadrante, parametros, turnos, horasExtra]);

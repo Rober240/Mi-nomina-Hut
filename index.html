@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v11 · noviembre 2026";
+const VERSION = "v12 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -1091,13 +1091,21 @@ function calcularMes(year, mes, cuadranteMes, turnos, p, horaExtraAbonada, inclu
   const pagaDelMes = prorrateo ? 0 : importePagaMes(mes, p);
   const impPagaExtra = !prorrateo && incluirPaga && pagaDelMes > 0 ? pagaDelMes : 0;
   const bruto = brutoOrdinario + impPagaExtra;
-  const baseCotizacion = prorrateo ? brutoOrdinario : brutoOrdinario + prorrataPagas;
+  /* Bases de cotización (art. 147.2.e LGSS), verificado contra la nómina de
+     Clece de noviembre de 2026: las horas extra NO entran en la base de
+     contingencias comunes (ni en la de MEI); sí en la de contingencias
+     profesionales, sobre la que se calculan desempleo y formación
+     profesional. Además cotizan aparte al 4,70 % (art. 149 LGSS). */
+  const baseCotizacion = (prorrateo ? brutoOrdinario : brutoOrdinario + prorrataPagas) - impHorasExtra;
+  const baseProfesional = baseCotizacion + impHorasExtra;
   const baseIRPF = brutoOrdinario + impPagaExtra;
+  const heCotPct = p.horaExtraCotizacionPct != null ? p.horaExtraCotizacionPct : 4.70;
   const dContingencias = baseCotizacion * (p.contingenciasComunesPct / 100);
   const dMei = baseCotizacion * (p.meiPct / 100);
-  const dDesempleo = baseCotizacion * (p.desempleoFogasaFpPct / 100);
+  const dDesempleo = baseProfesional * (p.desempleoFogasaFpPct / 100);
+  const dHorasExtraCot = impHorasExtra * (heCotPct / 100);
   const dIrpf = baseIRPF * (p.irpfPct / 100);
-  const deducciones = dContingencias + dMei + dDesempleo + dIrpf;
+  const deducciones = dContingencias + dMei + dDesempleo + dHorasExtraCot + dIrpf;
   return {
     horasTrabajadas,
     horasNocturnas,
@@ -1133,6 +1141,9 @@ function calcularMes(year, mes, cuadranteMes, turnos, p, horaExtraAbonada, inclu
     bruto,
     prorrataPagas,
     baseCotizacion,
+    baseProfesional,
+    heCotPct,
+    dHorasExtraCot,
     baseIRPF,
     dContingencias,
     dMei,
@@ -3535,7 +3546,7 @@ function TabParametros({
     suffix: "%",
     nota: "Escalera del RD-ley 21/2021: 0,13 % en 2025 · 0,15 % en 2026 · 0,17 % en 2027 · 0,18 % en 2028 · 0,20 % desde 2029."
   }), /*#__PURE__*/React.createElement(Campo, {
-    label: "Desempleo, FOGASA y F.P.",
+    label: "Desempleo y formación profesional",
     valor: params.desempleoFogasaFpPct,
     onChange: v => setField("desempleoFogasaFpPct", v),
     suffix: "%"
@@ -4377,7 +4388,7 @@ function TabMes({
   }, /*#__PURE__*/React.createElement(Row, {
     label: "Base de cotización",
     value: fmtEUR(res.baseCotizacion),
-    nota: res.prorrateoPagas ? "Igual al bruto: la prorrata ya va dentro, no se suma otra vez." : res.impPagaExtra > 0 ? "Bruto sin la paga + prorrata (" + fmtEUR(res.prorrataPagas) + "). La paga no cotiza: ya lo hace la prorrata cada mes." : "Bruto + prorrata de pagas (" + fmtEUR(res.prorrataPagas) + ")"
+    nota: res.impHorasExtra > 0 ? "Sin las horas extra, que cotizan aparte. Base de desempleo y F.P.: " + fmtEUR(res.baseProfesional) : res.prorrateoPagas ? "Igual al bruto: la prorrata ya va dentro, no se suma otra vez." : res.impPagaExtra > 0 ? "Bruto sin la paga + prorrata (" + fmtEUR(res.prorrataPagas) + "). La paga no cotiza: ya lo hace la prorrata cada mes." : "Bruto + prorrata de pagas (" + fmtEUR(res.prorrataPagas) + ")"
   }), /*#__PURE__*/React.createElement(Row, {
     label: "Contingencias comunes",
     value: fmtEUR(res.dContingencias),
@@ -4389,10 +4400,15 @@ function TabMes({
     neg: true,
     nota: params.meiPct + " %"
   }), /*#__PURE__*/React.createElement(Row, {
-    label: "Desempleo, FOGASA, F.P.",
+    label: "Desempleo y formación profesional",
     value: fmtEUR(res.dDesempleo),
     neg: true,
-    nota: params.desempleoFogasaFpPct + " %"
+    nota: params.desempleoFogasaFpPct + " % (1,55 + 0,10). El FOGASA lo paga solo la empresa"
+  }), res.dHorasExtraCot > 0 && /*#__PURE__*/React.createElement(Row, {
+    label: "Cotización de horas extra",
+    value: fmtEUR(res.dHorasExtraCot),
+    neg: true,
+    nota: res.heCotPct + " % sobre " + fmtEUR(res.impHorasExtra) + " (art. 149 LGSS)"
   }), /*#__PURE__*/React.createElement(Row, {
     label: "Retención de IRPF",
     value: fmtEUR(res.dIrpf),
@@ -4456,7 +4472,7 @@ function TabMes({
     label: "Seguridad Social",
     value: fmtEUR(proximo.descSS),
     neg: true,
-    nota: fmtNum(proximo.pctSS, 2) + " %"
+    nota: fmtNum(proximo.pctSS, 2) + " %" + (proximo.impHE > 0 ? " · horas extra " + fmtNum(proximo.pctSSHE, 2) + " %" : "")
   }), /*#__PURE__*/React.createElement(Row, {
     label: "Retención de IRPF",
     value: fmtEUR(proximo.descIRPF),
@@ -5825,7 +5841,9 @@ function App() {
     /* Cotización e IRPF son lineales sobre el bruto: el neto de estos
        pluses es el bruto menos esos porcentajes. */
     const pctSS = par.contingenciasComunesPct + par.meiPct + par.desempleoFogasaFpPct;
-    const descSS = bruto * pctSS / 100;
+    /* Las horas extra cotizan distinto: 4,70 % propio + desempleo y F.P. */
+    const pctSSHE = (par.horaExtraCotizacionPct != null ? par.horaExtraCotizacionPct : 4.70) + par.desempleoFogasaFpPct;
+    const descSS = (bruto - impHE) * pctSS / 100 + impHE * pctSSHE / 100;
     const descIRPF = bruto * par.irpfPct / 100;
     return {
       year: ny,
@@ -5845,6 +5863,7 @@ function App() {
       heHoras: normalizaHE(he[mes]).horas,
       bruto,
       pctSS,
+      pctSSHE,
       irpfPct: par.irpfPct,
       descSS,
       descIRPF,
@@ -5860,7 +5879,7 @@ function App() {
     const fila = (l, v, n) => "<tr><td>" + l + (n ? "<br><span style='font-size:9px;color:#6B7280'>" + n + "</span>" : "") + "</td><td class='r'>" + v + "</td></tr>";
     let cuerpo = "";
     if (ambito === "mes") {
-      cuerpo = "<h1>Nómina estimada · " + MESES[mes - 1] + " " + year + "</h1>" + "<div class='sub'>Oficial de 1ª · Mantenimiento SC HUT · Convenio del Metal de Toledo</div>" + "<h2>Jornada</h2><table>" + fila("Días trabajados", resMes.diasTrabajados) + fila("Horas trabajadas", fmtH(resMes.horasTrabajadas)) + fila("Horas nocturnas", fmtH(resMes.horasNocturnasTrab)) + fila("Horas en domingo", fmtH(resMes.horasDomingoTrab)) + fila("Horas en festivo", fmtH(resMes.horasFestivoTrab)) + "</table>" + "<h2>Devengos</h2><table>" + fila("Salario base", fmtEUR(resMes.impSalarioBase)) + fila("Plus de actividad", fmtEUR(resMes.impActividad)) + fila("Plus de turnicidad", fmtEUR(resMes.impTurnicidad)) + fila("Plus de nocturnidad", fmtEUR(resMes.impNocturnidad), resMes.desfasePluses ? "Horas de " + etiquetaMes(resMes.mesOrigen) : "") + fila("Plus de domingos", fmtEUR(resMes.impDomingo), resMes.desfasePluses ? "Horas de " + etiquetaMes(resMes.mesOrigen) : "") + fila("Plus de festivos", fmtEUR(resMes.impFestivo), resMes.desfasePluses ? "Horas de " + etiquetaMes(resMes.mesOrigen) : "") + (resMes.impHorasExtra > 0 ? fila("Horas extraordinarias", fmtEUR(resMes.impHorasExtra)) : "") + (resMes.impLiquidacionVac > 0 ? fila("Pluses variables de vacaciones", fmtEUR(resMes.impLiquidacionVac), "Promedio sept-ago · Acuerdo JAL, cláusula 4") : "") + (resMes.impProrrataPagas > 0 ? fila("Prorrata de pagas extra", fmtEUR(resMes.impProrrataPagas), "Un doceavo de las tres pagas") : "") + (resMes.impPagaExtra > 0 ? fila(nombrePagaMes(mes), fmtEUR(resMes.impPagaExtra)) : "") + "<tr class='tot'><td>TOTAL BRUTO</td><td class='r'>" + fmtEUR(resMes.bruto) + "</td></tr></table>" + "<h2>Deducciones</h2><table>" + fila("Base de cotización", fmtEUR(resMes.baseCotizacion), resMes.prorrateoPagas ? "Igual al bruto: la prorrata ya va dentro" : resMes.impPagaExtra > 0 ? "Bruto sin la paga + prorrata. La paga no cotiza" : "Bruto + prorrata de pagas") + fila("Contingencias comunes " + p.contingenciasComunesPct + "%", "− " + fmtEUR(resMes.dContingencias)) + fila("MEI " + p.meiPct + "%", "− " + fmtEUR(resMes.dMei)) + fila("Desempleo, FOGASA, F.P. " + p.desempleoFogasaFpPct + "%", "− " + fmtEUR(resMes.dDesempleo)) + fila("IRPF " + p.irpfPct + "%", "− " + fmtEUR(resMes.dIrpf)) + "<tr class='tot'><td>LÍQUIDO ESTIMADO</td><td class='r'>" + fmtEUR(resMes.liquido) + "</td></tr></table>" + (ing[mes] > 0 ? "<h2>Contraste con el ingreso</h2><table>" + fila("Ingresado en cuenta", fmtEUR(ing[mes])) + fila("Diferencia con lo calculado", (ing[mes] - resMes.liquido >= 0 ? "+ " : "− ") + fmtEUR(Math.abs(ing[mes] - resMes.liquido))) + "</table>" : "");
+      cuerpo = "<h1>Nómina estimada · " + MESES[mes - 1] + " " + year + "</h1>" + "<div class='sub'>Oficial de 1ª · Mantenimiento SC HUT · Convenio del Metal de Toledo</div>" + "<h2>Jornada</h2><table>" + fila("Días trabajados", resMes.diasTrabajados) + fila("Horas trabajadas", fmtH(resMes.horasTrabajadas)) + fila("Horas nocturnas", fmtH(resMes.horasNocturnasTrab)) + fila("Horas en domingo", fmtH(resMes.horasDomingoTrab)) + fila("Horas en festivo", fmtH(resMes.horasFestivoTrab)) + "</table>" + "<h2>Devengos</h2><table>" + fila("Salario base", fmtEUR(resMes.impSalarioBase)) + fila("Plus de actividad", fmtEUR(resMes.impActividad)) + fila("Plus de turnicidad", fmtEUR(resMes.impTurnicidad)) + fila("Plus de nocturnidad", fmtEUR(resMes.impNocturnidad), resMes.desfasePluses ? "Horas de " + etiquetaMes(resMes.mesOrigen) : "") + fila("Plus de domingos", fmtEUR(resMes.impDomingo), resMes.desfasePluses ? "Horas de " + etiquetaMes(resMes.mesOrigen) : "") + fila("Plus de festivos", fmtEUR(resMes.impFestivo), resMes.desfasePluses ? "Horas de " + etiquetaMes(resMes.mesOrigen) : "") + (resMes.impHorasExtra > 0 ? fila("Horas extraordinarias", fmtEUR(resMes.impHorasExtra)) : "") + (resMes.impLiquidacionVac > 0 ? fila("Pluses variables de vacaciones", fmtEUR(resMes.impLiquidacionVac), "Promedio sept-ago · Acuerdo JAL, cláusula 4") : "") + (resMes.impProrrataPagas > 0 ? fila("Prorrata de pagas extra", fmtEUR(resMes.impProrrataPagas), "Un doceavo de las tres pagas") : "") + (resMes.impPagaExtra > 0 ? fila(nombrePagaMes(mes), fmtEUR(resMes.impPagaExtra)) : "") + "<tr class='tot'><td>TOTAL BRUTO</td><td class='r'>" + fmtEUR(resMes.bruto) + "</td></tr></table>" + "<h2>Deducciones</h2><table>" + fila("Base de cotización", fmtEUR(resMes.baseCotizacion), resMes.prorrateoPagas ? "Igual al bruto: la prorrata ya va dentro" : resMes.impPagaExtra > 0 ? "Bruto sin la paga + prorrata. La paga no cotiza" : "Bruto + prorrata de pagas") + fila("Contingencias comunes " + p.contingenciasComunesPct + "%", "− " + fmtEUR(resMes.dContingencias)) + fila("MEI " + p.meiPct + "%", "− " + fmtEUR(resMes.dMei)) + fila("Desempleo y F.P. " + p.desempleoFogasaFpPct + "%", "− " + fmtEUR(resMes.dDesempleo)) + (resMes.dHorasExtraCot > 0 ? fila("Cotización horas extra " + resMes.heCotPct + "%", "− " + fmtEUR(resMes.dHorasExtraCot)) : "") + fila("IRPF " + p.irpfPct + "%", "− " + fmtEUR(resMes.dIrpf)) + "<tr class='tot'><td>LÍQUIDO ESTIMADO</td><td class='r'>" + fmtEUR(resMes.liquido) + "</td></tr></table>" + (ing[mes] > 0 ? "<h2>Contraste con el ingreso</h2><table>" + fila("Ingresado en cuenta", fmtEUR(ing[mes])) + fila("Diferencia con lo calculado", (ing[mes] - resMes.liquido >= 0 ? "+ " : "− ") + fmtEUR(Math.abs(ing[mes] - resMes.liquido))) + "</table>" : "");
     } else {
       let filas = "";
       anual.meses.forEach((m2, i) => {

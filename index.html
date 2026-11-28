@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v13 · noviembre 2026";
+const VERSION = "v14 · noviembre 2026 · prueba";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -3243,6 +3243,147 @@ function SelectorTurno({
 /* ============================================================
    PESTAÑA · PARÁMETROS
    ============================================================ */
+
+/* ============================================================
+   INFORMES
+   Un informe es una lista de secciones. Cada sección es o una lista de
+   pares concepto/valor (kv) o una tabla (cab, fmts, filas, total).
+   La misma estructura sirve para pantalla, PDF y Excel.
+   ============================================================ */
+function fmtCelda(v, f) {
+  if (v === null || v === undefined || v === "") return "—";
+  if (typeof v === "string") return v;
+  switch (f) {
+    case "eur": return fmtEUR(v);
+    case "eur0": return fmtEUR0(v);
+    case "neg": return "− " + fmtEUR(Math.abs(v));
+    case "h": return fmtH(v);
+    case "n0": return fmtNum(v, 0);
+    case "n1": return fmtNum(v, 1);
+    case "s1": return fmtSigned(v, 1);
+    default: return String(v);
+  }
+}
+const INFORME_CSS = ".inf{font-family:Helvetica,Arial,sans-serif;color:#1F2933;font-size:12px}" + ".inf h1{font-size:17px;margin:0 0 3px}.inf h2{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:#B4552D;margin:18px 0 6px;border-bottom:1px solid #E3D9CB;padding-bottom:3px}" + ".inf .sub{color:#6B7280;font-size:11px;margin-bottom:10px}.inf .nota{color:#6B7280;font-size:10px;margin:4px 0 0;line-height:1.4}" + ".inf .tw{overflow-x:auto}.inf table{border-collapse:collapse;width:100%;font-size:11px}.inf td{padding:4px 3px;border-bottom:1px solid #F2EDE6;vertical-align:top}" + ".inf .r{text-align:right;white-space:nowrap}.inf .tot td{background:#F2EDE6;font-weight:700}.inf .n{font-size:9px;color:#6B7280}" + ".inf th{background:#1F2933;color:#fff;padding:5px 4px;font-size:10px;text-align:right;white-space:nowrap}.inf th:first-child{text-align:left}" + ".inf .pie{margin-top:22px;font-size:9px;color:#6B7280;border-top:1px solid #E3D9CB;padding-top:6px}";
+function informeHTML(inf, conPie) {
+  const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  let h = "<h1>" + esc(inf.titulo) + "</h1><div class='sub'>Oficial de 1ª · Mantenimiento SC HUT · Convenio del Metal de Toledo</div>";
+  inf.secciones.forEach(s => {
+    h += "<h2>" + esc(s.titulo) + "</h2>";
+    if (s.kv) {
+      h += "<table>";
+      s.kv.forEach(k => {
+        h += "<tr" + (k[4] ? " class='tot'" : "") + "><td>" + esc(k[0]) + (k[3] ? "<br><span class='n'>" + esc(k[3]) + "</span>" : "") + "</td><td class='r'>" + esc(fmtCelda(k[1], k[2])) + "</td></tr>";
+      });
+      h += "</table>";
+    } else {
+      h += "<div class='tw'><table><tr>" + s.cab.map(c => "<th>" + esc(c) + "</th>").join("") + "</tr>";
+      const fila = (f, tot) => "<tr" + (tot ? " class='tot'" : "") + ">" + f.map((v, i) => "<td" + (i ? " class='r'" : "") + ">" + esc(i ? fmtCelda(v, s.fmts[i]) : v) + "</td>").join("") + "</tr>";
+      s.filas.forEach(f => { h += fila(f, false); });
+      if (s.total) h += fila(s.total, true);
+      h += "</table></div>";
+    }
+    if (s.nota) h += "<div class='nota'>" + esc(s.nota) + "</div>";
+  });
+  if (conPie) h += "<div class='pie'><b>Delegados de Personal · Mantenimiento SC HUT</b><br/>Roberto P. R. · Pedro B. S. · Juan Carlos P. M.<br/>Estimación orientativa. No sustituye a la nómina oficial. " + VERSION + " · generado el " + new Date().toLocaleDateString("es-ES") + ".</div>";
+  return h;
+}
+function informePDF(inf) {
+  const w = window.open("", "_blank");
+  if (!w) {
+    alert("El navegador ha bloqueado la ventana. Permite las ventanas emergentes para exportar.");
+    return;
+  }
+  w.document.write("<html><head><meta charset='utf-8'><title>" + inf.archivo + "</title><style>body{margin:28px}" + INFORME_CSS + "</style></head><body><div class='inf'>" + informeHTML(inf, true) + "</div></body></html>");
+  w.document.close();
+  setTimeout(() => {
+    w.focus();
+    w.print();
+  }, 400);
+}
+function informeExcel(inf) {
+  const num = v => typeof v === "number" ? Math.round(v * 100) / 100 : v === null || v === undefined ? "" : v;
+  const aoa = [[inf.titulo], ["Oficial de 1ª · Mantenimiento SC HUT · Convenio del Metal de Toledo"], []];
+  inf.secciones.forEach(s => {
+    aoa.push([s.titulo.toUpperCase()]);
+    if (s.kv) s.kv.forEach(k => aoa.push([k[0], k[2] === "neg" ? -Math.abs(num(k[1])) : num(k[1]), k[3] || ""]));
+    else {
+      aoa.push(s.cab);
+      s.filas.forEach(f => aoa.push(f.map(num)));
+      if (s.total) aoa.push(s.total.map(num));
+    }
+    if (s.nota) aoa.push([s.nota]);
+    aoa.push([]);
+  });
+  aoa.push(["Estimación orientativa. No sustituye a la nómina oficial. " + VERSION]);
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws["!cols"] = [{ wch: 34 }, { wch: 13 }, { wch: 13 }, { wch: 11 }, { wch: 11 }, { wch: 11 }, { wch: 12 }, { wch: 12 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Informe");
+  XLSX.writeFile(wb, inf.archivo + ".xlsx");
+}
+function construirInforme(tipo, ctx) {
+  const { year, m, anual, refer, p, ing, liquidacion } = ctx;
+  if (tipo === "mes") {
+    const r = anual.meses[m - 1];
+    const deMes = r.desfasePluses ? "Horas de " + etiquetaMes(r.mesOrigen) : "";
+    const dev = [["Salario base", r.impSalarioBase, "eur"], ["Plus de actividad", r.impActividad, "eur"], ["Plus de turnicidad", r.impTurnicidad, "eur"], ["Plus de nocturnidad", r.impNocturnidad, "eur", deMes], ["Plus de domingos", r.impDomingo, "eur", deMes], ["Plus de festivos", r.impFestivo, "eur", deMes]];
+    if (r.impHorasExtra > 0) dev.push(["Horas extraordinarias", r.impHorasExtra, "eur", r.mesOrigenHE ? "Hechas en " + etiquetaMes(r.mesOrigenHE) : ""]);
+    if (r.impLiquidacionVac > 0) dev.push(["Pluses variables de vacaciones", r.impLiquidacionVac, "eur", "Promedio sept-ago · Acuerdo JAL, cláusula 4"]);
+    if (r.impProrrataPagas > 0) dev.push(["Prorrata de pagas extra", r.impProrrataPagas, "eur", "Un doceavo de las tres pagas"]);
+    if (r.impPagaExtra > 0) dev.push([nombrePagaMes(m), r.impPagaExtra, "eur"]);
+    dev.push(["TOTAL BRUTO", r.bruto, "eur", "", true]);
+    const ded = [["Base de cotización", r.baseCotizacion, "eur", r.impHorasExtra > 0 ? "Sin horas extra. Base de desempleo y F.P.: " + fmtEUR(r.baseProfesional) : ""], ["Contingencias comunes " + fmtNum(p.contingenciasComunesPct, 2) + " %", r.dContingencias, "neg"], ["MEI " + fmtNum(p.meiPct, 2) + " %", r.dMei, "neg"], ["Desempleo y F.P. " + fmtNum(p.desempleoFogasaFpPct, 2) + " %", r.dDesempleo, "neg"]];
+    if (r.dHorasExtraCot > 0) ded.push(["Cotización horas extra " + fmtNum(r.heCotPct, 2) + " %", r.dHorasExtraCot, "neg"]);
+    ded.push(["IRPF " + fmtNum(p.irpfPct, 2) + " %", r.dIrpf, "neg"]);
+    ded.push(["LÍQUIDO ESTIMADO", r.liquido, "eur", "", true]);
+    const secc = [{ titulo: "Jornada", kv: [["Días trabajados", r.diasTrabajados, "n0"], ["Horas trabajadas", r.horasTrabajadas, "h"], ["Horas nocturnas", r.horasNocturnasTrab, "h"], ["Horas en domingo", r.horasDomingoTrab, "h"], ["Horas en festivo", r.horasFestivoTrab, "h"]] }, { titulo: "Devengos", kv: dev }, { titulo: "Deducciones", kv: ded }];
+    if (r.conCalendario) secc.push({ titulo: "Exceso de jornada", kv: [["Horas trabajadas", r.horasTrabajadas, "h"], ["Corresponden", r.esperadaMes, "h", fmtNum(p.jornadaAnual, 0) + " h repartidas por días naturales"], ["Exceso del mes", r.excesoMes, "s1"], ["Acumulado del año", r.excesoAcumCal, "s1"]] });
+    if (ing[m] > 0) secc.push({ titulo: "Contraste con el ingreso", kv: [["Ingresado en cuenta", ing[m], "eur"], ["Diferencia (ingresado − calculado)", fmtSigned(ing[m] - r.liquido, 2) + " €", "t"]] });
+    return { titulo: "Nómina estimada · " + MESES[m - 1] + " " + year, archivo: "Nomina_" + year + "_" + String(m).padStart(2, "0"), secciones: secc };
+  }
+  if (tipo === "anio") {
+    const meses = anual.meses.map((x, i) => [MESES_CORTO[i], x.diasTrabajados, x.horasTrabajadas, x.horasNocturnas, x.horasDomingo + x.horasFestivo, x.impHorasExtra, x.bruto, x.liquido]);
+    const exc = anual.meses.map((x, i) => {
+      const jorn = anual.mediaHorasDia > 0 ? x.excesoAcumCal / anual.mediaHorasDia : 0;
+      return x.conCalendario ? [MESES_CORTO[i], x.horasTrabajadas, x.esperadaMes, x.excesoMes, x.excesoAcumCal, jorn, x.diasExceso + "/" + x.diasExcesoAcum] : [MESES_CORTO[i], "sin calendario", null, null, null, null, null];
+    });
+    const pagas = [["Paga de julio", anual.pagaJulio, "eur", "Solo salario base · art. 34.b"], ["Paga de diciembre", anual.pagaDiciembre, "eur", "Solo salario base · art. 34.b"], ["Paga de septiembre", anual.pagaSeptiembre, "eur", "Art. 34.c"]];
+    if (anual.pagasYaEnMeses > 0) pagas.push(["Ya contadas en su mes", anual.pagasYaEnMeses, "eur", "No se vuelven a sumar"]);
+    pagas.push(["BRUTO ANUAL", anual.brutoAnual, "eur", "", true]);
+    pagas.push(["LÍQUIDO ANUAL ESTIMADO", anual.liquidoAnual, "eur", "", true]);
+    const excKv = [["Exceso de referencia (L-V de " + fmtNum(refer.horasDia, 0) + " h)", fmtH(refer.excesoHoras) + " · " + fmtNum(refer.excesoDias, 1) + " jorn.", "t", refer.laborablesNetos + " laborables netos − " + p.diasVacaciones + " vacaciones = " + refer.diasEfectivos + " días"], ["Exceso según el calendario real", fmtH(anual.exceso) + " · " + fmtNum(anual.excesoJornadas, 1) + " jorn.", "t", fmtH(anual.hTrab) + " trabajadas frente a " + fmtH(p.jornadaAnual)]];
+    if (anual.exceso > 0) excKv.push(["Valor si se abonara", anual.excesoValor, "eur", "A " + fmtEUR(p.horaExtraValor) + "/h"]);
+    return {
+      titulo: "Resumen anual " + year,
+      archivo: "Resumen_" + year,
+      secciones: [{ titulo: "Los doce meses", cab: ["Mes", "Días", "Horas", "Noct.", "D/F", "H. extra", "Bruto", "Líquido"], fmts: ["t", "n0", "n0", "n0", "n0", "eur0", "eur0", "eur0"], filas: meses, total: ["Total", anual.dTrab, anual.hTrab, anual.hNoct, anual.hDom + anual.hFest, anual.sumHE, anual.sumBruto, anual.sumLiquido], nota: "Noct. y D/F son las horas que se cobran ese mes (trabajadas el mes anterior)." }, { titulo: "Exceso de jornada, mes a mes", cab: ["Mes", "Horas", "Tocan", "Exceso", "Acum.", "Jorn.", "EX"], fmts: ["t", "n0", "n0", "s1", "s1", "s1", "t"], filas: exc, nota: "Jornada de " + fmtNum(p.jornadaAnual, 0) + " h repartida por días naturales. Solo cuentan los meses con calendario. Jorn. = acumulado en jornadas. EX = días de compensación del mes / del año." }, { titulo: "Exceso de jornada", kv: excKv }, { titulo: "Vacaciones", kv: [["Días del año", p.diasVacaciones, "n0"], ["Disfrutados", anual.dVac, "n0"], ["Pendientes", p.diasVacaciones - anual.dVac, "n0"], ["Días de compensación de exceso (EX)", anual.dExc, "n0"]] }, { titulo: "Pagas extraordinarias y total", kv: pagas }]
+    };
+  }
+  if (tipo === "banco") {
+    let sc = 0, si = 0;
+    const filas = anual.meses.map((x, i) => {
+      const v = ing[i + 1] > 0 ? ing[i + 1] : null;
+      if (v !== null) { sc += x.liquido; si += v; }
+      return [MESES_CORTO[i], x.liquido, v, v !== null ? v - x.liquido : null];
+    });
+    return { titulo: "Calculado frente a ingresado · " + year, archivo: "Comparativa_banco_" + year, secciones: [{ titulo: "Líquido mes a mes", cab: ["Mes", "Calculado", "Ingresado", "Diferencia"], fmts: ["t", "eur", "eur", "eur"], filas, total: ["Meses con ingreso", sc, si, si - sc], nota: "Diferencia = ingresado − calculado. Negativa: te han ingresado menos de lo calculado. El ingreso se apunta en la pestaña Mes, apartado Contraste con el ingreso." }] };
+  }
+  /* Liquidación de pluses variables en vacaciones (agosto) */
+  const L = liquidacion;
+  const filas = L.filas.map(f => [MESES_CORTO[f.mes - 1] + " " + f.year, f.sinDatos ? "sin calendario" : f.impNocturnidad, f.sinDatos ? null : f.impFestivo, f.valor]);
+  return { titulo: "Pluses variables de vacaciones · agosto " + year, archivo: "Pluses_vacaciones_" + year, secciones: [{ titulo: "Doce meses de referencia", cab: ["Mes", "Nocturnidad", "Festividad", "Importe"], fmts: ["t", "eur", "eur", "eur"], filas, total: ["Total", null, null, L.total], nota: "Criterio: " + (L.criterio === "trabajado" ? "meses trabajados de septiembre a agosto" : "meses cobrados de septiembre a agosto") + ". Los importes corregidos a mano en Mes (agosto) prevalecen sobre el cálculo." }, { titulo: "Resultado", kv: [["Promedio mensual que se abona en agosto", L.promedio, "eur", "Acuerdo JAL, cláusula 4"], ["Meses sin datos", L.mesesSinDatos, "n0"]] }] };
+}
+function TabInformes({ year, mesInicial, generar }) {
+  const [tipo, setTipo] = useState("mes");
+  const [m, setM] = useState(mesInicial);
+  const [vista, setVista] = useState(false);
+  const inf = vista ? generar(tipo, m) : null;
+  const cambia = f => v => { f(v); setVista(false); };
+  const opciones = [["mes", "Nómina de un mes"], ["anio", "Resumen del año"], ["banco", "Calculado frente a ingresado"], ["vacaciones", "Pluses de vacaciones (agosto)"]];
+  return React.createElement("div", null, React.createElement(Titulo, { texto: "Informes · " + year, color: C.grafito }), React.createElement("div", { style: { fontFamily: FS, fontSize: 11, color: C.gris, marginBottom: 10, lineHeight: 1.45 } }, "Elige el informe y cómo quieres verlo. El año es el que tengas seleccionado arriba."), React.createElement("select", { value: tipo, onChange: e => cambia(setTipo)(e.target.value), style: Object.assign({}, selMes, { marginBottom: 8 }) }, opciones.map(o => React.createElement("option", { key: o[0], value: o[0] }, o[1]))), tipo === "mes" && React.createElement("select", { value: m, onChange: e => cambia(setM)(Number(e.target.value)), style: Object.assign({}, selMes, { marginBottom: 8 }) }, MESES.map((n, i) => React.createElement("option", { key: i, value: i + 1 }, n + " " + year))), React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginBottom: 12 } }, React.createElement(Boton, { secundario: !vista, color: C.grafito, onClick: () => setVista(!vista) }, vista ? "Ocultar" : "En pantalla"), React.createElement(Boton, { secundario: true, color: C.grafito, onClick: () => informePDF(generar(tipo, m)) }, React.createElement(IcPrint, { size: 13 }), " PDF"), React.createElement(Boton, { secundario: true, color: C.verde, onClick: () => informeExcel(generar(tipo, m)) }, React.createElement(IcDownload, { size: 13 }), " Excel")), inf && React.createElement("div", { style: { border: "1px solid " + C.arena2, borderRadius: 10, padding: 12, background: "#fff" } }, React.createElement("style", null, INFORME_CSS), React.createElement("div", { className: "inf", dangerouslySetInnerHTML: { __html: informeHTML(inf, false) } })));
+}
+
 function TabParametros({
   params,
   setField,
@@ -3252,7 +3393,11 @@ function TabParametros({
   onCargarTabla,
   onExportar,
   onImportar,
-  avisoBackup
+  avisoBackup,
+  setTurnosRotativos,
+  setPagasProrrateadas,
+  turnos,
+  setTurnos
 }) {
   const [abierto, setAbierto] = useState("salario");
   const [nf, setNf] = useState({
@@ -3268,7 +3413,35 @@ function TabParametros({
   }).length;
   const tg = k => setAbierto(abierto === k ? null : k);
   const fileRef = useRef(null);
-  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Plegable, {
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: 10
+    }
+  }, /*#__PURE__*/React.createElement(Switch, {
+    activo: params.turnosRotativos,
+    onChange: v => setTurnosRotativos(v),
+    titulo: params.turnosRotativos ? "Cobras plus de turnicidad" : "Sin plus de turnicidad",
+    nota: params.turnosRotativos ? "Se suman " + fmtEUR(params.salarioBase * params.turnicidadPct / 100) + " al mes. Desactívalo si tienes turno fijo: el art. 32.a excluye a los adscritos a turno fijo." : "Actívalo solo si trabajas a turnos rotativos. Comprueba en tu nómina si aparece la línea de turnicidad."
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: 10
+    }
+  }, /*#__PURE__*/React.createElement(Switch, {
+    activo: !!params.pagasProrrateadas,
+    onChange: v => setPagasProrrateadas(v),
+    color: C.verde,
+    titulo: params.pagasProrrateadas ? "Pagas extra prorrateadas" : "Prorrateo de pagas extra",
+    nota: (params.pagasProrrateadas ? "Se suman " + fmtEUR(prorrataMensual(params)) + " a cada nómina y las tres pagas dejan de cobrarse aparte en julio, septiembre y diciembre. Ese doceavo cotiza y tributa como salario del mes." : "Ahora las pagas se cobran enteras en julio, septiembre y diciembre. Repartidas en los doce meses serían " + fmtEUR(prorrataMensual(params)) + " más cada nómina.") + " Las tres: julio y diciembre a salario base (art. 34.b) y la de septiembre, " + fmtEUR(params.pagaSeptiembre) + " (art. 34.c)."
+  })), /*#__PURE__*/React.createElement(Plegable, {
+    titulo: "Horarios de los turnos",
+    subtitulo: "Hora de inicio y duración de M, T, N, MT y TN",
+    color: C.grafito,
+    abierto: abierto === "horarios",
+    onToggle: () => tg("horarios")
+  }, /*#__PURE__*/React.createElement(TabTurnos, {
+    turnos: turnos,
+    setTurnos: setTurnos
+  })), /*#__PURE__*/React.createElement(Plegable, {
     titulo: "Salario y conceptos del convenio",
     subtitulo: "Tabla " + year + (tabla && !tabla.verificado ? " · provisional" : ""),
     color: C.terracota,
@@ -3772,7 +3945,8 @@ function TabCalendario({
   importPreview,
   importError,
   onConfirmar,
-  onCancelar
+  onCancelar,
+  onLimpiar
 }) {
   const [mes, setMes] = useState(new Date().getMonth() + 1);
   const [selDia, setSelDia] = useState(null);
@@ -4181,7 +4355,18 @@ function TabCalendario({
     onClick: onCancelar
   }, /*#__PURE__*/React.createElement(IcX, {
     size: 13
-  }), " Cancelar"))))), selDia && /*#__PURE__*/React.createElement(SelectorTurno, {
+  }), " Cancelar"))))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 14
+    }
+  }, /*#__PURE__*/React.createElement(Boton, {
+    ancho: true,
+    secundario: true,
+    color: C.rojo,
+    onClick: () => onLimpiar(mes)
+  }, /*#__PURE__*/React.createElement(IcTrash, {
+    size: 14
+  }), " Limpiar " + MESES[mes - 1].toLowerCase() + " " + year)), selDia && /*#__PURE__*/React.createElement(SelectorTurno, {
     year: year,
     mes: mes,
     dia: selDia,
@@ -4248,6 +4433,10 @@ function TabMes({
   onLimpiar,
   onImprimir
 }) {
+  const [abiertos, setAbiertos] = useState({});
+  const alterna = k => setAbiertos(prev => Object.assign({}, prev, {
+    [k]: !prev[k]
+  }));
   return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
@@ -4308,26 +4497,7 @@ function TabMes({
       background: res.sinMesPrevio ? C.rojo + "12" : C.arena,
       border: "1px solid " + (res.sinMesPrevio ? C.rojo + "40" : C.arena2)
     }
-  }, res.sinMesPrevio ? "Los pluses de nocturnidad, domingos y festivos de esta nómina son los de " + etiquetaMes(res.mesOrigen) + ", y ese mes no tiene calendario. Salen a cero. Rellénalo en la pestaña Turnos o cambia el año." : "Las horas de arriba son las trabajadas en " + MESES[mes - 1].toLowerCase() + ". Los pluses de nocturnidad, domingos y festivos que se cobran en esta nómina son los de " + etiquetaMes(res.mesOrigen) + "."), /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginBottom: 10
-    }
-  }, /*#__PURE__*/React.createElement(Switch, {
-    activo: params.turnosRotativos,
-    onChange: v => setTurnosRotativos(v),
-    titulo: params.turnosRotativos ? "Cobras plus de turnicidad" : "Sin plus de turnicidad",
-    nota: params.turnosRotativos ? "Se suman " + fmtEUR(params.salarioBase * params.turnicidadPct / 100) + " al mes. Desactívalo si tienes turno fijo: el art. 32.a excluye a los adscritos a turno fijo." : "Actívalo solo si trabajas a turnos rotativos. Comprueba en tu nómina si aparece la línea de turnicidad."
-  })), /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginBottom: 10
-    }
-  }, /*#__PURE__*/React.createElement(Switch, {
-    activo: !!params.pagasProrrateadas,
-    onChange: v => setPagasProrrateadas(v),
-    color: C.verde,
-    titulo: params.pagasProrrateadas ? "Pagas extra prorrateadas" : "Prorrateo de pagas extra",
-    nota: (params.pagasProrrateadas ? "Se suman " + fmtEUR(prorrataMensual(params)) + " a cada nómina y las tres pagas dejan de cobrarse aparte en julio, septiembre y diciembre. Ese doceavo cotiza y tributa como salario del mes." : "Ahora las pagas se cobran enteras en julio, septiembre y diciembre. Repartidas en los doce meses serían " + fmtEUR(prorrataMensual(params)) + " más cada nómina.") + " Las tres: julio y diciembre a salario base (art. 34.b) y la de septiembre, " + fmtEUR(params.pagaSeptiembre) + " (art. 34.c)."
-  })), res.tienePaga && /*#__PURE__*/React.createElement("div", {
+  }, res.sinMesPrevio ? "Los pluses de nocturnidad, domingos y festivos de esta nómina son los de " + etiquetaMes(res.mesOrigen) + ", y ese mes no tiene calendario. Salen a cero. Rellénalo en la pestaña Turnos o cambia el año." : "Las horas de arriba son las trabajadas en " + MESES[mes - 1].toLowerCase() + ". Los pluses de nocturnidad, domingos y festivos que se cobran en esta nómina son los de " + etiquetaMes(res.mesOrigen) + "."), res.tienePaga && /*#__PURE__*/React.createElement("div", {
     style: {
       marginBottom: 10
     }
@@ -4347,10 +4517,13 @@ function TabMes({
     color: C.terracota,
     titulo: incluirLiq ? "Pluses de vacaciones incluidos" : "Sumar los pluses variables de vacaciones",
     nota: incluirLiq ? "Se añaden " + fmtEUR(liquidacion.promedio) + " al bruto. Cotizan a la Seguridad Social y tributan por IRPF: son salario ordinario, no una paga extraordinaria." : "Acuerdo JAL, cláusula 4: en agosto se abona el promedio mensual de nocturnidad y festividad de los doce meses anteriores. Estimado: " + fmtEUR(liquidacion.promedio) + "."
-  })), /*#__PURE__*/React.createElement(Titulo, {
-    texto: "Devengos",
-    color: C.verde
-  }), /*#__PURE__*/React.createElement(Card, {
+  })), /*#__PURE__*/React.createElement(Plegable, {
+    titulo: "Devengos",
+    subtitulo: "Total bruto · " + fmtEUR(res.bruto),
+    color: C.verde,
+    abierto: !!abiertos.dev,
+    onToggle: () => alterna("dev")
+  }, /*#__PURE__*/React.createElement(Card, {
     style: {
       background: "#fff",
       borderColor: C.verde
@@ -4405,10 +4578,13 @@ function TabMes({
     value: fmtEUR(res.bruto),
     bold: true,
     color: C.verde
-  }))), /*#__PURE__*/React.createElement(Titulo, {
-    texto: "Deducciones",
-    color: C.grafito
-  }), /*#__PURE__*/React.createElement(Card, {
+  })))), /*#__PURE__*/React.createElement(Plegable, {
+    titulo: "Deducciones",
+    subtitulo: "Líquido estimado · " + fmtEUR(res.liquido),
+    color: C.grafito,
+    abierto: !!abiertos.ded,
+    onToggle: () => alterna("ded")
+  }, /*#__PURE__*/React.createElement(Card, {
     style: {
       background: "#fff",
       borderColor: C.grafito
@@ -4453,10 +4629,13 @@ function TabMes({
     value: fmtEUR(res.liquido),
     big: true,
     color: C.grafito
-  }))), proximo && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Titulo, {
-    texto: "Se cobrará en " + MESES[proximo.mes - 1].toLowerCase(),
-    color: C.terracota
-  }), /*#__PURE__*/React.createElement(Card, {
+  })))), proximo && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Plegable, {
+    titulo: "Se cobrará en " + MESES[proximo.mes - 1].toLowerCase(),
+    subtitulo: "Neto aproximado · " + fmtEUR(proximo.neto),
+    color: C.terracota,
+    abierto: !!abiertos.prox,
+    onToggle: () => alterna("prox")
+  }, /*#__PURE__*/React.createElement(Card, {
     style: {
       background: "#fff",
       borderColor: C.terracota
@@ -4519,7 +4698,7 @@ function TabMes({
       marginTop: 8,
       lineHeight: 1.45
     }
-  }, "Es la parte que se suma a la nómina de " + MESES[proximo.mes - 1].toLowerCase() + " " + proximo.year + ", valorada con sus parámetros. El neto aplica a este importe los mismos porcentajes de Seguridad Social e IRPF de Parámetros; la retención real de la empresa puede variar."))), mes === 8 && liquidacion && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Titulo, {
+  }, "Es la parte que se suma a la nómina de " + MESES[proximo.mes - 1].toLowerCase() + " " + proximo.year + ", valorada con sus parámetros. El neto aplica a este importe los mismos porcentajes de Seguridad Social e IRPF de Parámetros; la retención real de la empresa puede variar.")))), mes === 8 && liquidacion && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Titulo, {
     texto: "Pluses variables de vacaciones",
     color: C.terracota
   }), /*#__PURE__*/React.createElement(Card, null, /*#__PURE__*/React.createElement("div", {
@@ -4893,29 +5072,7 @@ function TabMes({
         lineHeight: 1.5
       }
     }, "Calculado ", fmtEUR(res.liquido), " · ingresado ", fmtEUR(ingreso), ".", aFavor ? " Te han pagado de menos, o hay algún concepto que la app está sumando y tú no cobras. Revisa el interruptor de turnicidad y los turnos del calendario." : " Te han pagado de más, o falta algo por meter: horas extraordinarias, turnos de fin de semana o festivos."));
-  })()), /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginTop: 14
-    }
-  }, /*#__PURE__*/React.createElement(Boton, {
-    ancho: true,
-    secundario: true,
-    color: C.grafito,
-    onClick: onImprimir
-  }, /*#__PURE__*/React.createElement(IcPrint, {
-    size: 14
-  }), " Exportar este mes a PDF")), /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginTop: 9
-    }
-  }, /*#__PURE__*/React.createElement(Boton, {
-    ancho: true,
-    secundario: true,
-    color: C.rojo,
-    onClick: onLimpiar
-  }, /*#__PURE__*/React.createElement(IcTrash, {
-    size: 14
-  }), " Limpiar este mes")));
+  })()));
 }
 function Mini({
   label,
@@ -5080,243 +5237,7 @@ function TabAnio({
     }
   }, /*#__PURE__*/React.createElement(Aviso, {
     tipo: "info"
-  }, "Tu exceso sobre la jornada anual pasa de 80 horas. Son dos cosas distintas: el exceso es una diferencia de calendario, y el tope de 80 horas extraordinarias al año (art. 28 del convenio y art. 35.2 del ET) cuenta solo las que acaben siendo horas extra. Las horas que pasan de la jornada se compensan con descanso retribuido o se pagan como extra (art. 35.1 ET), y las compensadas con descanso en los cuatro meses siguientes no cuentan para el tope. Por eso este aviso no significa que se haya superado el tope: depende de cuántas de esas horas queden sin compensar. El art. 28 del convenio limita además a 2 horas extra diarias."))), /*#__PURE__*/React.createElement(Titulo, {
-    texto: "Los doce meses",
-    color: C.grafito
-  }), /*#__PURE__*/React.createElement("div", {
-    style: {
-      overflowX: "auto",
-      WebkitOverflowScrolling: "touch",
-      border: "1px solid " + C.arena2,
-      borderRadius: 10
-    }
-  }, /*#__PURE__*/React.createElement("table", {
-    style: {
-      borderCollapse: "collapse",
-      width: "100%",
-      fontFamily: FM,
-      fontSize: 11
-    }
-  }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", {
-    style: {
-      background: C.grafito
-    }
-  }, ["Mes", "Días", "Horas", "Noct.", "D/F", "H. extra", "Bruto", "Líquido"].map((h, i) => /*#__PURE__*/React.createElement("th", {
-    key: i,
-    style: {
-      padding: "8px 7px",
-      color: "#fff",
-      fontFamily: FS,
-      fontSize: 10,
-      fontWeight: 600,
-      textAlign: i === 0 ? "left" : "right",
-      whiteSpace: "nowrap"
-    }
-  }, h)))), /*#__PURE__*/React.createElement("tbody", null, anual.meses.map((m, i) => /*#__PURE__*/React.createElement("tr", {
-    key: i,
-    style: {
-      background: i % 2 ? "#fff" : C.arena
-    }
-  }, /*#__PURE__*/React.createElement("td", {
-    style: {
-      padding: "7px",
-      fontFamily: FS,
-      fontSize: 11,
-      fontWeight: 600,
-      color: C.grafito
-    }
-  }, MESES_CORTO[i]), /*#__PURE__*/React.createElement("td", {
-    style: tdNum
-  }, m.diasTrabajados), /*#__PURE__*/React.createElement("td", {
-    style: tdNum
-  }, fmtNum(m.horasTrabajadas, 0)), /*#__PURE__*/React.createElement("td", {
-    style: tdNum
-  }, fmtNum(m.horasNocturnas, 0)), /*#__PURE__*/React.createElement("td", {
-    style: Object.assign({}, tdNum, {
-      color: m.horasDomingo + m.horasFestivo > 0 ? C.rojo : C.gris
-    })
-  }, fmtNum(m.horasDomingo + m.horasFestivo, 0)), /*#__PURE__*/React.createElement("td", {
-    style: Object.assign({}, tdNum, {
-      color: m.impHorasExtra > 0 ? C.rojo : C.gris
-    })
-  }, m.impHorasExtra > 0 ? fmtEUR0(m.impHorasExtra) : "0"), /*#__PURE__*/React.createElement("td", {
-    style: tdNum
-  }, fmtEUR0(m.bruto)), /*#__PURE__*/React.createElement("td", {
-    style: Object.assign({}, tdNum, {
-      fontWeight: 700
-    })
-  }, fmtEUR0(m.liquido)))), /*#__PURE__*/React.createElement("tr", {
-    style: {
-      background: C.arena2
-    }
-  }, /*#__PURE__*/React.createElement("td", {
-    style: {
-      padding: "8px 7px",
-      fontFamily: FS,
-      fontSize: 11,
-      fontWeight: 700
-    }
-  }, "Total"), /*#__PURE__*/React.createElement("td", {
-    style: tdTot
-  }, anual.dTrab), /*#__PURE__*/React.createElement("td", {
-    style: tdTot
-  }, fmtNum(anual.hTrab, 0)), /*#__PURE__*/React.createElement("td", {
-    style: tdTot
-  }, fmtNum(anual.hNoct, 0)), /*#__PURE__*/React.createElement("td", {
-    style: tdTot
-  }, fmtNum(anual.hDom + anual.hFest, 0)), /*#__PURE__*/React.createElement("td", {
-    style: tdTot
-  }, anual.sumHE > 0 ? fmtEUR0(anual.sumHE) : "0"), /*#__PURE__*/React.createElement("td", {
-    style: tdTot
-  }, fmtEUR0(anual.sumBruto)), /*#__PURE__*/React.createElement("td", {
-    style: tdTot
-  }, fmtEUR0(anual.sumLiquido)))))), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontFamily: FS,
-      fontSize: 10,
-      color: C.gris,
-      marginTop: 5
-    }
-  }, "Desliza la tabla para ver todas las columnas."), /*#__PURE__*/React.createElement(Titulo, {
-    texto: "Exceso de jornada, mes a mes",
-    color: C.terracota
-  }), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontFamily: FS,
-      fontSize: 10.5,
-      color: C.gris,
-      marginBottom: 8,
-      lineHeight: 1.45
-    }
-  }, "Horas trabajadas frente a las que corresponden (jornada de " + fmtNum(params.jornadaAnual, 0) + " h repartida por días naturales). Solo cuentan los meses con calendario. Verde: por debajo de la jornada. Naranja: exceso que hay que compensar. Los días EX ya están descontados de las horas."), /*#__PURE__*/React.createElement("div", {
-    style: {
-      overflowX: "auto",
-      WebkitOverflowScrolling: "touch",
-      border: "1px solid " + C.arena2,
-      borderRadius: 10
-    }
-  }, /*#__PURE__*/React.createElement("table", {
-    style: {
-      borderCollapse: "collapse",
-      width: "100%",
-      fontFamily: FM,
-      fontSize: 11
-    }
-  }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", {
-    style: {
-      background: C.grafito
-    }
-  }, ["Mes", "Horas", "Tocan", "Exceso", "Acum.", "Jorn.", "EX"].map((h, i) => /*#__PURE__*/React.createElement("th", {
-    key: i,
-    style: {
-      padding: "8px 7px",
-      color: "#fff",
-      fontFamily: FS,
-      fontSize: 10,
-      fontWeight: 600,
-      textAlign: i === 0 ? "left" : "right",
-      whiteSpace: "nowrap"
-    }
-  }, h)))), /*#__PURE__*/React.createElement("tbody", null, anual.meses.map((m, i) => {
-    const col = v => v > 0.05 ? C.terracota : v < -0.05 ? C.verde : C.gris;
-    const jorn = anual.mediaHorasDia > 0 ? m.excesoAcumCal / anual.mediaHorasDia : 0;
-    return /*#__PURE__*/React.createElement("tr", {
-      key: i,
-      style: {
-        background: i % 2 ? "#fff" : C.arena
-      }
-    }, /*#__PURE__*/React.createElement("td", {
-      style: {
-        padding: "7px",
-        fontFamily: FS,
-        fontSize: 11,
-        fontWeight: 600,
-        color: C.grafito
-      }
-    }, MESES_CORTO[i]), m.conCalendario ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("td", {
-      style: tdNum
-    }, fmtNum(m.horasTrabajadas, 0)), /*#__PURE__*/React.createElement("td", {
-      style: tdNum
-    }, fmtNum(m.esperadaMes, 0)), /*#__PURE__*/React.createElement("td", {
-      style: Object.assign({}, tdNum, {
-        color: col(m.excesoMes)
-      })
-    }, fmtSigned(m.excesoMes, 1)), /*#__PURE__*/React.createElement("td", {
-      style: Object.assign({}, tdNum, {
-        color: col(m.excesoAcumCal),
-        fontWeight: 700
-      })
-    }, fmtSigned(m.excesoAcumCal, 1)), /*#__PURE__*/React.createElement("td", {
-      style: Object.assign({}, tdNum, {
-        color: col(jorn)
-      })
-    }, fmtSigned(jorn, 1)), /*#__PURE__*/React.createElement("td", {
-      style: tdNum
-    }, m.diasExceso + "/" + m.diasExcesoAcum)) : /*#__PURE__*/React.createElement("td", {
-      colSpan: 6,
-      style: Object.assign({}, tdNum, {
-        color: C.gris,
-        fontFamily: FS,
-        fontStyle: "italic"
-      })
-    }, "sin calendario"));
-  }))), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontFamily: FS,
-      fontSize: 10,
-      color: C.gris,
-      padding: "6px 7px"
-    }
-  }, "Jorn. = acumulado en jornadas · EX = días de compensación del mes / del año")), /*#__PURE__*/React.createElement(Titulo, {
-    texto: "Pagas extraordinarias",
-    color: C.verde
-  }), /*#__PURE__*/React.createElement(Card, {
-    style: {
-      background: "#fff",
-      borderColor: C.verde
-    }
-  }, /*#__PURE__*/React.createElement(Row, {
-    label: "Paga de julio",
-    value: fmtEUR(anual.pagaJulio),
-    nota: "Solo salario base · art. 34.b" + (anual.prorrateoPagas ? " · prorrateada" : anual.meses[6] && anual.meses[6].impPagaExtra > 0 ? " · ya sumada en julio" : "")
-  }), /*#__PURE__*/React.createElement(Row, {
-    label: "Paga de diciembre",
-    value: fmtEUR(anual.pagaDiciembre),
-    nota: "Solo salario base · art. 34.b" + (anual.prorrateoPagas ? " · prorrateada" : anual.meses[11] && anual.meses[11].impPagaExtra > 0 ? " · ya sumada en diciembre" : "")
-  }), /*#__PURE__*/React.createElement(Row, {
-    label: "Paga de septiembre",
-    value: fmtEUR(anual.pagaSeptiembre),
-    nota: "Art. 34.c · importe propio de cada año, igual para todas las categorías" + (anual.prorrateoPagas ? " · prorrateada" : anual.meses[8] && anual.meses[8].impPagaExtra > 0 ? " · ya sumada en septiembre" : "")
-  }), anual.pagasYaEnMeses > 0 && /*#__PURE__*/React.createElement(Row, {
-    label: anual.prorrateoPagas ? "Ya repartidas en los doce meses" : "Ya contadas en su mes",
-    value: fmtEUR(anual.pagasYaEnMeses),
-    nota: anual.prorrateoPagas ? "Van dentro de cada nómina, no se suman aquí" : "No se vuelven a sumar aquí"
-  }), /*#__PURE__*/React.createElement("div", {
-    style: {
-      borderTop: "1px solid " + C.arena2,
-      margin: "7px 0"
-    }
-  }), /*#__PURE__*/React.createElement(Row, {
-    label: "Bruto anual con pagas",
-    value: fmtEUR(anual.brutoAnual),
-    bold: true
-  }), /*#__PURE__*/React.createElement(Row, {
-    label: "Deducciones sobre pagas",
-    value: fmtEUR(anual.dedPagas),
-    neg: true,
-    nota: anual.prorrateoPagas ? "Prorrateadas: cotizan y tributan dentro de cada nómina, ya descontado arriba" : "Solo IRPF al " + params.irpfPct + " %. Las pagas no cotizan a la Seguridad Social: ya lo hace la prorrata cada mes (art. 147 LGSS)"
-  }), /*#__PURE__*/React.createElement("div", {
-    style: {
-      borderTop: "1px solid " + C.arena2,
-      marginTop: 7,
-      paddingTop: 7
-    }
-  }, /*#__PURE__*/React.createElement(Row, {
-    label: "LÍQUIDO ANUAL",
-    value: fmtEUR(anual.liquidoAnual),
-    big: true,
-    color: C.verde
-  }))), /*#__PURE__*/React.createElement("div", {
+  }, "Tu exceso sobre la jornada anual pasa de 80 horas. Son dos cosas distintas: el exceso es una diferencia de calendario, y el tope de 80 horas extraordinarias al año (art. 28 del convenio y art. 35.2 del ET) cuenta solo las que acaben siendo horas extra. Las horas que pasan de la jornada se compensan con descanso retribuido o se pagan como extra (art. 35.1 ET), y las compensadas con descanso en los cuatro meses siguientes no cuentan para el tope. Por eso este aviso no significa que se haya superado el tope: depende de cuántas de esas horas queden sin compensar. El art. 28 del convenio limita además a 2 horas extra diarias."))), /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: 14
     }
@@ -5327,7 +5248,7 @@ function TabAnio({
     onClick: onImprimir
   }, /*#__PURE__*/React.createElement(IcPrint, {
     size: 14
-  }), " Exportar el año a PDF")));
+  }), " Doce meses, exceso mes a mes y pagas: en Informes")));
 }
 const tdNum = {
   padding: "7px",
@@ -5964,9 +5885,9 @@ function App() {
     label: "Turnos",
     icon: IcCal
   }, {
-    id: "horarios",
-    label: "Horarios",
-    icon: IcClock
+    id: "informes",
+    label: "Informes",
+    icon: IcPrint
   }, {
     id: "parametros",
     label: "Ajustes",
@@ -6117,7 +6038,7 @@ function App() {
       lineHeight: 1.5,
       color: C.grafito
     }
-  }, /*#__PURE__*/React.createElement("b", null, "Turnos reparados: "), avisoTurnos.join(", "), " no tenían duración guardada y contaban 0 horas. Se ha restaurado la de fábrica (M, T, N: 8 h; MT, TN: 12 h). Compruébalo en Horarios."), /*#__PURE__*/React.createElement("button", {
+  }, /*#__PURE__*/React.createElement("b", null, "Turnos reparados: "), avisoTurnos.join(", "), " no tenían duración guardada y contaban 0 horas. Se ha restaurado la de fábrica (M, T, N: 8 h; MT, TN: 12 h). Compruébalo en Ajustes, Horarios de los turnos."), /*#__PURE__*/React.createElement("button", {
     onClick: () => setAvisoTurnos(null),
     style: {
       margin: "6px 14px 0",
@@ -6164,14 +6085,26 @@ function App() {
     setAjusteLiq: setAjusteLiq,
     criterioLiq: criterioLiq,
     setCriterioLiq: setCriterioLiq,
-    onLimpiar: () => setLimpiezaAbierta(true),
-    onImprimir: () => imprimir("mes")
+    onLimpiar: () => setLimpiezaAbierta(true)
   }), tab === "anio" && /*#__PURE__*/React.createElement(TabAnio, {
     year: year,
     anual: anual,
     refer: refer,
     params: p,
-    onImprimir: () => imprimir("anio")
+    onImprimir: () => setTab("informes")
+  }), tab === "informes" && /*#__PURE__*/React.createElement(TabInformes, {
+    key: year,
+    year: year,
+    mesInicial: mes,
+    generar: (tipo, m) => construirInforme(tipo, {
+      year: year,
+      m: m,
+      anual: anual,
+      refer: refer,
+      p: p,
+      ing: ing,
+      liquidacion: liquidacion
+    })
   }), tab === "calendario" && /*#__PURE__*/React.createElement(TabCalendario, {
     year: year,
     cuadrante: cuad,
@@ -6183,10 +6116,11 @@ function App() {
     importPreview: importPreview,
     importError: importError,
     onConfirmar: confirmarImport,
-    onCancelar: () => setImportPreview(null)
-  }), tab === "horarios" && /*#__PURE__*/React.createElement(TabTurnos, {
-    turnos: turnos,
-    setTurnos: setTurnos
+    onCancelar: () => setImportPreview(null),
+    onLimpiar: m => {
+      setMes(m);
+      setLimpiezaAbierta(true);
+    }
   }), tab === "parametros" && /*#__PURE__*/React.createElement(TabParametros, {
     params: p,
     setField: setField,
@@ -6196,7 +6130,11 @@ function App() {
     onCargarTabla: cargarTabla,
     onExportar: exportarBackup,
     onImportar: importarBackup,
-    avisoBackup: avisoBackup
+    avisoBackup: avisoBackup,
+    setTurnosRotativos: v => setField("turnosRotativos", v),
+    setPagasProrrateadas: v => setField("pagasProrrateadas", v),
+    turnos: turnos,
+    setTurnos: setTurnos
   })), /*#__PURE__*/React.createElement("div", {
     style: {
       padding: "16px 16px 26px",

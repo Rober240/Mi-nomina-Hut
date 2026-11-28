@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v12 · noviembre 2026";
+const VERSION = "v13 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -464,6 +464,34 @@ const TURNOS_DEFAULT = {
   }
 };
 const ORDEN_TURNOS = ["M", "T", "N", "MT", "TN", "D", "V", "EX"];
+
+/* Turnos guardados en el móvil: se comprueba que cada uno tenga una duración
+   válida. Si un turno de trabajo (con hora de inicio) llega sin duración, con
+   texto o con 0, el calendario lo contaría como 0 horas y todo el año saldría
+   vacío. En ese caso se recupera la duración de fábrica. */
+function normalizaTurnos(guardados) {
+  const out = {};
+  const reparados = [];
+  Object.keys(TURNOS_DEFAULT).forEach(function (cod) {
+    const base = TURNOS_DEFAULT[cod];
+    const g = guardados && guardados[cod] ? guardados[cod] : null;
+    const t = Object.assign({}, base, g || {});
+    let h = typeof t.horas === "string" ? parseFloat(t.horas.replace(",", ".")) : t.horas;
+    if (!(typeof h === "number" && isFinite(h) && h >= 0)) h = NaN;
+    if (isNaN(h) || (h === 0 && t.inicio && base.horas > 0)) {
+      if (base.horas > 0) {
+        h = base.horas;
+        reparados.push(cod);
+      } else h = 0;
+    }
+    t.horas = h;
+    out[cod] = t;
+  });
+  if (guardados) Object.keys(guardados).forEach(function (cod) {
+    if (!out[cod]) out[cod] = guardados[cod];
+  });
+  return { turnos: out, reparados: reparados };
+}
 
 /* ---------- Festivos 2026 (Decreto 44/2025 + locales de Toledo) ---------- */
 const FESTIVOS_2026 = [{
@@ -5073,7 +5101,7 @@ function TabAnio({
     style: {
       background: C.grafito
     }
-  }, ["Mes", "Días", "Horas", "Noct.", "D/F", "Bruto", "Líquido"].map((h, i) => /*#__PURE__*/React.createElement("th", {
+  }, ["Mes", "Días", "Horas", "Noct.", "D/F", "H. extra", "Bruto", "Líquido"].map((h, i) => /*#__PURE__*/React.createElement("th", {
     key: i,
     style: {
       padding: "8px 7px",
@@ -5108,6 +5136,10 @@ function TabAnio({
       color: m.horasDomingo + m.horasFestivo > 0 ? C.rojo : C.gris
     })
   }, fmtNum(m.horasDomingo + m.horasFestivo, 0)), /*#__PURE__*/React.createElement("td", {
+    style: Object.assign({}, tdNum, {
+      color: m.impHorasExtra > 0 ? C.rojo : C.gris
+    })
+  }, m.impHorasExtra > 0 ? fmtEUR0(m.impHorasExtra) : "0"), /*#__PURE__*/React.createElement("td", {
     style: tdNum
   }, fmtEUR0(m.bruto)), /*#__PURE__*/React.createElement("td", {
     style: Object.assign({}, tdNum, {
@@ -5133,6 +5165,8 @@ function TabAnio({
   }, fmtNum(anual.hNoct, 0)), /*#__PURE__*/React.createElement("td", {
     style: tdTot
   }, fmtNum(anual.hDom + anual.hFest, 0)), /*#__PURE__*/React.createElement("td", {
+    style: tdTot
+  }, anual.sumHE > 0 ? fmtEUR0(anual.sumHE) : "0"), /*#__PURE__*/React.createElement("td", {
     style: tdTot
   }, fmtEUR0(anual.sumBruto)), /*#__PURE__*/React.createElement("td", {
     style: tdTot
@@ -5469,13 +5503,18 @@ function App() {
   const [importError, setImportError] = useState("");
   const [avisoBackup, setAvisoBackup] = useState(null);
   const [bienvenida, setBienvenida] = useState(true);
+  const [avisoTurnos, setAvisoTurnos] = useState(null);
 
   /* ---------- Carga inicial ---------- */
   useEffect(() => {
     (async function () {
       try {
         const r = await window.storage.get("turnos");
-        if (r && r.value) setTurnos(JSON.parse(r.value));
+        if (r && r.value) {
+          const nt = normalizaTurnos(JSON.parse(r.value));
+          setTurnos(nt.turnos);
+          if (nt.reparados.length) setAvisoTurnos(nt.reparados);
+        }
       } catch (e) {}
       try {
         const r = await window.storage.get("parametros");
@@ -6066,7 +6105,30 @@ function App() {
       lineHeight: 1.5,
       color: C.rojo
     }
-  }, /*#__PURE__*/React.createElement("b", null, "Este navegador no está guardando tus datos."), " Lo que metas se perderá al cerrar. Suele pasar al abrir la app como archivo suelto, en modo incógnito o con el almacenamiento bloqueado. Instálala desde su dirección web, o exporta una copia de seguridad antes de salir."), /*#__PURE__*/React.createElement(PanelAvisos, {
+  }, /*#__PURE__*/React.createElement("b", null, "Este navegador no está guardando tus datos."), " Lo que metas se perderá al cerrar. Suele pasar al abrir la app como archivo suelto, en modo incógnito o con el almacenamiento bloqueado. Instálala desde su dirección web, o exporta una copia de seguridad antes de salir."), avisoTurnos && /*#__PURE__*/React.createElement("div", {
+    style: {
+      margin: "12px 14px 0",
+      padding: "11px 13px",
+      borderRadius: 10,
+      background: C.verde + "14",
+      border: "1.5px solid " + C.verde,
+      fontFamily: FS,
+      fontSize: 11.5,
+      lineHeight: 1.5,
+      color: C.grafito
+    }
+  }, /*#__PURE__*/React.createElement("b", null, "Turnos reparados: "), avisoTurnos.join(", "), " no tenían duración guardada y contaban 0 horas. Se ha restaurado la de fábrica (M, T, N: 8 h; MT, TN: 12 h). Compruébalo en Horarios."), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setAvisoTurnos(null),
+    style: {
+      margin: "6px 14px 0",
+      border: "none",
+      background: "transparent",
+      color: C.gris,
+      fontFamily: FS,
+      fontSize: 11,
+      textDecoration: "underline"
+    }
+  }, "Cerrar aviso"), /*#__PURE__*/React.createElement(PanelAvisos, {
     avisos: avisos
   }), /*#__PURE__*/React.createElement("div", {
     style: {

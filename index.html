@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v14.1 · noviembre 2026 · prueba";
+const VERSION = "v14.2 · noviembre 2026 · prueba";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -3353,7 +3353,7 @@ function construirInforme(tipo, ctx) {
     pagas.push(["BRUTO ANUAL", anual.brutoAnual, "eur", "", true]);
     pagas.push(["LÍQUIDO ANUAL ESTIMADO", anual.liquidoAnual, "eur", "", true]);
     const excKv = [["Exceso de referencia (L-V de " + fmtNum(refer.horasDia, 0) + " h)", fmtH(refer.excesoHoras) + " · " + fmtNum(refer.excesoDias, 1) + " jorn.", "t", refer.laborablesNetos + " laborables netos − " + p.diasVacaciones + " vacaciones = " + refer.diasEfectivos + " días"], ["Exceso según el calendario real", fmtH(anual.exceso) + " · " + fmtNum(anual.excesoJornadas, 1) + " jorn.", "t", fmtH(anual.hTrab) + " trabajadas frente a " + fmtH(p.jornadaAnual)]];
-    if (anual.exceso > 0) excKv.push(["Valor si se abonara", anual.excesoValor, "eur", "A " + fmtEUR(p.horaExtraValor) + "/h"]);
+    excKv.push(["Horas extra", "no cuentan", "t", "Solo suman los turnos del calendario. Las horas extra pagadas en nómina van aparte."]);
     return {
       titulo: "Resumen anual " + year,
       archivo: "Resumen_" + year,
@@ -5228,9 +5228,9 @@ function TabAnio({
     value: fmtNum(anual.excesoJornadas, 1),
     nota: "Media diaria de " + fmtH(anual.mediaHorasDia)
   }), /*#__PURE__*/React.createElement(Row, {
-    label: "Si se abonara",
-    value: fmtEUR(anual.excesoValor),
-    nota: "A " + fmtEUR(params.horaExtraValor) + "/h"
+    label: "Horas extra",
+    value: "no cuentan",
+    nota: "Solo suman los turnos del calendario. Las horas extra pagadas en nómina van aparte."
   })), superaTope && /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: 8

@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v14.8 · noviembre 2026 · prueba";
+const VERSION = "v14.9 · noviembre 2026 · prueba";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -4960,9 +4960,13 @@ function TabMes({
     onClick: () => liquidacion.filas.forEach(f => f.editado && setAjusteLiq(f.clave, null)),
     secundario: true,
     ancho: true
-  }, "Volver a los valores del calendario")))), /*#__PURE__*/React.createElement(Titulo, {
-    texto: "Horas extraordinarias"
-  }), /*#__PURE__*/React.createElement(Card, null, /*#__PURE__*/React.createElement("div", {
+  }, "Volver a los valores del calendario")))), /*#__PURE__*/React.createElement(Plegable, {
+    titulo: "Horas extraordinarias",
+    subtitulo: heManual ? "Importe a mano · " + fmtEUR(heImporte || 0) : (heHoras || 0) > 0 ? fmtNum(heHoras, 1) + " h · " + fmtEUR((heHoras || 0) * params.horaExtraValor) : "Ninguna apuntada este mes",
+    color: C.terracota,
+    abierto: !!abiertos.he,
+    onToggle: () => alterna("he")
+  }, /*#__PURE__*/React.createElement(Card, null, /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: FS,
       fontSize: 11,
@@ -5082,10 +5086,13 @@ function TabMes({
   }, "Equivale a ", fmtNum(params.horaExtraValor > 0 ? (heImporte || 0) / params.horaExtraValor : 0, 2), " h a ", fmtEUR(params.horaExtraValor), "/h."), /*#__PURE__*/React.createElement("button", {
     onClick: () => setHeManual(mes, null),
     style: enlaceBtn
-  }, "Volver a calcular por horas"))), exc && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Titulo, {
-    texto: "Exceso de jornada · " + MESES[mes - 1].toLowerCase(),
-    color: C.terracota
-  }), /*#__PURE__*/React.createElement(Card, {
+  }, "Volver a calcular por horas")))), exc && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Plegable, {
+    titulo: "Exceso de jornada · " + MESES[mes - 1].toLowerCase(),
+    subtitulo: exc.conCalendario ? "Mes " + fmtSigned(exc.excesoMes, 1) + " h · acumulado " + fmtSigned(exc.excesoAcumCal, 1) + " h" : "Mes sin calendario",
+    color: C.terracota,
+    abierto: !!abiertos.exc,
+    onToggle: () => alterna("exc")
+  }, /*#__PURE__*/React.createElement(Card, {
     style: {
       background: "#fff",
       borderColor: C.terracota
@@ -5128,7 +5135,7 @@ function TabMes({
     label: "Días de compensación (EX)",
     value: exc.diasExceso + " este mes · " + exc.diasExcesoAcum + " en el año",
     nota: "Los EX ya están descontados de las horas trabajadas"
-  })))), /*#__PURE__*/React.createElement(Titulo, {
+  }))))), /*#__PURE__*/React.createElement(Titulo, {
     texto: "Contraste con el ingreso"
   }), /*#__PURE__*/React.createElement(Card, null, /*#__PURE__*/React.createElement("div", {
     style: {

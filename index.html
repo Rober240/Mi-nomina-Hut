@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v14.5 · noviembre 2026 · prueba";
+const VERSION = "v14.6 · noviembre 2026 · prueba";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -3277,8 +3277,8 @@ function informeHTML(inf, conPie) {
       });
       h += "</table>";
     } else {
-      h += "<div class='tw'><table><tr>" + s.cab.map(c => "<th>" + esc(c) + "</th>").join("") + "</tr>";
-      const fila = (f, tot) => "<tr" + (tot ? " class='tot'" : "") + ">" + f.map((v, i) => "<td" + (i ? " class='r'" : "") + ">" + esc(i ? fmtCelda(v, s.fmts[i]) : v) + "</td>").join("") + "</tr>";
+      h += "<div class='tw'><table><tr>" + s.cab.map((c, i) => "<th" + (i && s.fmts[i] === "t" ? " style='text-align:left'" : "") + ">" + esc(c) + "</th>").join("") + "</tr>";
+      const fila = (f, tot) => "<tr" + (tot ? " class='tot'" : "") + ">" + f.map((v, i) => "<td" + (i && s.fmts[i] !== "t" ? " class='r'" : "") + ">" + esc(i ? fmtCelda(v, s.fmts[i]) : v) + "</td>").join("") + "</tr>";
       s.filas.forEach(f => { h += fila(f, false); });
       if (s.total) h += fila(s.total, true);
       h += "</table></div>";
@@ -3440,7 +3440,7 @@ function TabInformes({ year, mesInicial, generar }) {
   const inf = vista ? generar(tipo, m) : null;
   const cambia = f => v => { f(v); setVista(false); };
   const opciones = [["mes", "Nómina de un mes"], ["anio", "Resumen del año"], ["banco", "Calculado frente a ingresado"], ["extras", "Horas extra del año"], ["festivos", "Festivos trabajados"], ["findes", "Fines de semana trabajados"], ["vacaciones", "Pluses de vacaciones (agosto)"]];
-  return React.createElement("div", null, React.createElement(Titulo, { texto: "Informes · " + year, color: C.grafito }), React.createElement("div", { style: { fontFamily: FS, fontSize: 11, color: C.gris, marginBottom: 10, lineHeight: 1.45 } }, "Elige el informe y cómo quieres verlo. El año es el que tengas seleccionado arriba."), React.createElement("select", { value: tipo, onChange: e => cambia(setTipo)(e.target.value), style: Object.assign({}, selMes, { marginBottom: 8 }) }, opciones.map(o => React.createElement("option", { key: o[0], value: o[0] }, o[1]))), tipo === "mes" && React.createElement("select", { value: m, onChange: e => cambia(setM)(Number(e.target.value)), style: Object.assign({}, selMes, { marginBottom: 8 }) }, MESES.map((n, i) => React.createElement("option", { key: i, value: i + 1 }, n + " " + year))), React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginBottom: 12 } }, React.createElement(Boton, { secundario: !vista, color: C.grafito, onClick: () => setVista(!vista) }, vista ? "Ocultar" : "En pantalla"), React.createElement(Boton, { secundario: true, color: C.grafito, onClick: () => informePDF(generar(tipo, m)) }, React.createElement(IcPrint, { size: 13 }), " PDF"), React.createElement(Boton, { secundario: true, color: C.verde, onClick: () => informeExcel(generar(tipo, m)) }, React.createElement(IcDownload, { size: 13 }), " Excel")), inf && React.createElement("div", { style: { border: "1px solid " + C.arena2, borderRadius: 10, padding: 12, background: "#fff" } }, React.createElement("style", null, INFORME_CSS), React.createElement("div", { className: "inf", dangerouslySetInnerHTML: { __html: informeHTML(inf, false) } })));
+  return React.createElement("div", null, React.createElement(Titulo, { texto: "Informes · " + year, color: C.grafito }), React.createElement("div", { style: { fontFamily: FS, fontSize: 11, color: C.gris, marginBottom: 10, lineHeight: 1.45 } }, "Elige el informe y cómo quieres verlo. El año es el que tengas seleccionado arriba."), React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginBottom: 10 } }, opciones.map(o => React.createElement("button", { key: o[0], onClick: () => cambia(setTipo)(o[0]), style: { padding: "10px 8px", borderRadius: 9, border: tipo === o[0] ? "2px solid " + C.grafito : "1px solid " + C.arena2, background: tipo === o[0] ? C.grafito : "#fff", color: tipo === o[0] ? "#fff" : C.grafito, fontFamily: FS, fontSize: 12, fontWeight: 600, lineHeight: 1.25, textAlign: "left", cursor: "pointer", minHeight: 46 } }, o[1]))), tipo === "mes" && React.createElement("select", { value: m, onChange: e => cambia(setM)(Number(e.target.value)), style: Object.assign({}, selMes, { marginBottom: 8 }) }, MESES.map((n, i) => React.createElement("option", { key: i, value: i + 1 }, n + " " + year))), React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginBottom: 12 } }, React.createElement(Boton, { secundario: !vista, color: C.grafito, onClick: () => setVista(!vista) }, vista ? "Ocultar" : "En pantalla"), React.createElement(Boton, { secundario: true, color: C.grafito, onClick: () => informePDF(generar(tipo, m)) }, React.createElement(IcPrint, { size: 13 }), " PDF"), React.createElement(Boton, { secundario: true, color: C.verde, onClick: () => informeExcel(generar(tipo, m)) }, React.createElement(IcDownload, { size: 13 }), " Excel")), inf && React.createElement("div", { style: { border: "1px solid " + C.arena2, borderRadius: 10, padding: 12, background: "#fff" } }, React.createElement("style", null, INFORME_CSS), React.createElement("div", { className: "inf", dangerouslySetInnerHTML: { __html: informeHTML(inf, false) } })));
 }
 
 function TabParametros({

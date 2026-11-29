@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v14.4 · noviembre 2026 · prueba";
+const VERSION = "v14.5 · noviembre 2026 · prueba";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -3369,6 +3369,65 @@ function construirInforme(tipo, ctx) {
     });
     return { titulo: "Calculado frente a ingresado · " + year, archivo: "Comparativa_banco_" + year, secciones: [{ titulo: "Líquido mes a mes", cab: ["Mes", "Calculado", "Ingresado", "Diferencia"], fmts: ["t", "eur", "eur", "eur"], filas, total: ["Meses con ingreso", sc, si, si - sc], nota: "Diferencia = ingresado − calculado. Negativa: te han ingresado menos de lo calculado. El ingreso se apunta en la pestaña Mes, apartado Contraste con el ingreso." }] };
   }
+  if (tipo === "extras" || tipo === "festivos" || tipo === "findes") {
+    const cuad = ctx.cuad || {};
+    const turnos = ctx.turnos || TURNOS_DEFAULT;
+    const cod = (mm, d) => cuad[mm] && cuad[mm][d - 1] || "D";
+    const tur = c => turnos[c] || TURNOS_DEFAULT.D;
+    /* Horas de reloj que caen dentro de un día: lo del turno de ese día antes
+       de medianoche más lo que arrastra el turno del día anterior. */
+    const horasEnDia = (mm, d) => {
+      let prev = null;
+      if (d > 1) prev = cod(mm, d - 1);
+      else if (mm > 1) prev = cod(mm - 1, daysInMonth(year, mm - 1));
+      return horasPorDia(tur(cod(mm, d)))[0] + (prev ? horasPorDia(tur(prev))[1] : 0);
+    };
+    const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+    if (tipo === "extras") {
+      const he = ctx.he || {};
+      const desfase = p.horasExtraMesSiguiente !== false;
+      let th = 0, ti = 0;
+      const filas = [];
+      for (let mm = 1; mm <= 12; mm++) {
+        const n = normalizaHE(he[mm]);
+        const imp = importeHE(he[mm], p.horaExtraValor);
+        if (!(n.horas > 0) && !(imp > 0)) continue;
+        th += n.horas || 0;
+        ti += imp;
+        const cobro = desfase ? (mm === 12 ? MESES_CORTO[0] + " " + (year + 1) : MESES_CORTO[mm]) : MESES_CORTO[mm - 1];
+        filas.push([MESES_CORTO[mm - 1], n.horas || null, imp, cobro]);
+      }
+      if (!filas.length) filas.push(["Ninguna apuntada", null, null, ""]);
+      return { titulo: "Horas extraordinarias · " + year, archivo: "Horas_extra_" + year, secciones: [{ titulo: "Mes a mes", cab: ["Hechas en", "Horas", "Importe", "Se cobran en"], fmts: ["t", "n1", "eur", "t"], filas, total: ["Total", th, ti, ""], nota: "A " + fmtEUR(p.horaExtraValor) + "/h salvo los meses con importe metido a mano. Tope legal: 80 horas extraordinarias al año (art. 35.2 ET); no cuentan las compensadas con descanso en los cuatro meses siguientes. Máximo 2 horas extra al día (art. 28 del convenio)." }, { titulo: "Resumen", kv: [["Horas extra del año", th, "n1"], ["Importe bruto", ti, "eur"], ["Margen hasta el tope de 80 h", Math.max(0, 80 - th), "n1"]] }] };
+    }
+    if (tipo === "festivos") {
+      const fs = (p.festivos || []).slice().sort((a, b) => a.mes - b.mes || a.dia - b.dia);
+      let nt = 0, th = 0;
+      const filas = fs.map(f => {
+        const c = cod(f.mes, f.dia);
+        const h = horasEnDia(f.mes, f.dia);
+        if (h > 0) { nt++; th += h; }
+        return [f.dia + "/" + f.mes + " " + DIAS[weekday(year, f.mes, f.dia)].slice(0, 3), f.nombre || "Festivo", h > 0 || c !== "D" ? c : "—", h > 0 ? h : null];
+      });
+      return { titulo: "Festivos trabajados · " + year, archivo: "Festivos_" + year, secciones: [{ titulo: "Festivos del año", cab: ["Fecha", "Festivo", "Turno", "Horas"], fmts: ["t", "t", "t", "n1"], filas, total: ["Total", nt + " trabajados", "", th], nota: "Horas de reloj dentro del festivo: incluye lo que entra después de medianoche del turno de noche del día anterior. Se cobran al " + fmtNum(p.festivoPct, 0) + " % (art. 32.d), en la nómina del mes siguiente." }] };
+    }
+    let ts = 0, td = 0, hs = 0, hd = 0;
+    const filas = [];
+    for (let mm = 1; mm <= 12; mm++) {
+      let s1 = 0, d1 = 0, hs1 = 0, hd1 = 0;
+      for (let d = 1; d <= daysInMonth(year, mm); d++) {
+        const w = weekday(year, mm, d);
+        if (w !== 0 && w !== 6) continue;
+        const h = horasEnDia(mm, d);
+        if (h > 0) {
+          if (w === 6) { s1++; hs1 += h; } else { d1++; hd1 += h; }
+        }
+      }
+      ts += s1; td += d1; hs += hs1; hd += hd1;
+      filas.push([MESES_CORTO[mm - 1], s1, hs1, d1, hd1]);
+    }
+    return { titulo: "Fines de semana trabajados · " + year, archivo: "Fines_de_semana_" + year, secciones: [{ titulo: "Mes a mes", cab: ["Mes", "Sábados", "Horas sáb.", "Domingos", "Horas dom."], fmts: ["t", "n0", "n1", "n0", "n1"], filas, total: ["Total", ts, hs, td, hd], nota: "Según el calendario. Cuenta un sábado o domingo si cae dentro alguna hora de turno, también la cola de una noche que empieza el viernes o el sábado. Los domingos se cobran al " + fmtNum(p.domingoPct, 0) + " % por horas (art. 32.d)." }] };
+  }
   /* Liquidación de pluses variables en vacaciones (agosto) */
   const L = liquidacion;
   const filas = L.filas.map(f => [MESES_CORTO[f.mes - 1] + " " + f.year, f.sinDatos ? "sin calendario" : f.impNocturnidad, f.sinDatos ? null : f.impFestivo, f.valor]);
@@ -3380,7 +3439,7 @@ function TabInformes({ year, mesInicial, generar }) {
   const [vista, setVista] = useState(false);
   const inf = vista ? generar(tipo, m) : null;
   const cambia = f => v => { f(v); setVista(false); };
-  const opciones = [["mes", "Nómina de un mes"], ["anio", "Resumen del año"], ["banco", "Calculado frente a ingresado"], ["vacaciones", "Pluses de vacaciones (agosto)"]];
+  const opciones = [["mes", "Nómina de un mes"], ["anio", "Resumen del año"], ["banco", "Calculado frente a ingresado"], ["extras", "Horas extra del año"], ["festivos", "Festivos trabajados"], ["findes", "Fines de semana trabajados"], ["vacaciones", "Pluses de vacaciones (agosto)"]];
   return React.createElement("div", null, React.createElement(Titulo, { texto: "Informes · " + year, color: C.grafito }), React.createElement("div", { style: { fontFamily: FS, fontSize: 11, color: C.gris, marginBottom: 10, lineHeight: 1.45 } }, "Elige el informe y cómo quieres verlo. El año es el que tengas seleccionado arriba."), React.createElement("select", { value: tipo, onChange: e => cambia(setTipo)(e.target.value), style: Object.assign({}, selMes, { marginBottom: 8 }) }, opciones.map(o => React.createElement("option", { key: o[0], value: o[0] }, o[1]))), tipo === "mes" && React.createElement("select", { value: m, onChange: e => cambia(setM)(Number(e.target.value)), style: Object.assign({}, selMes, { marginBottom: 8 }) }, MESES.map((n, i) => React.createElement("option", { key: i, value: i + 1 }, n + " " + year))), React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginBottom: 12 } }, React.createElement(Boton, { secundario: !vista, color: C.grafito, onClick: () => setVista(!vista) }, vista ? "Ocultar" : "En pantalla"), React.createElement(Boton, { secundario: true, color: C.grafito, onClick: () => informePDF(generar(tipo, m)) }, React.createElement(IcPrint, { size: 13 }), " PDF"), React.createElement(Boton, { secundario: true, color: C.verde, onClick: () => informeExcel(generar(tipo, m)) }, React.createElement(IcDownload, { size: 13 }), " Excel")), inf && React.createElement("div", { style: { border: "1px solid " + C.arena2, borderRadius: 10, padding: 12, background: "#fff" } }, React.createElement("style", null, INFORME_CSS), React.createElement("div", { className: "inf", dangerouslySetInnerHTML: { __html: informeHTML(inf, false) } })));
 }
 
@@ -6118,7 +6177,10 @@ function App() {
       refer: refer,
       p: p,
       ing: ing,
-      liquidacion: liquidacion
+      liquidacion: liquidacion,
+      cuad: cuad,
+      turnos: turnos,
+      he: he
     })
   }), tab === "calendario" && /*#__PURE__*/React.createElement(TabCalendario, {
     year: year,

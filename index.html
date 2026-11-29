@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.13 · noviembre 2026";
+const VERSION = "v15.14 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -5656,7 +5656,7 @@ function PanelMes({ year, mes, res, exc, vac, heHoras, heManual, heImporte, ingr
     ficha("Dom. y fest.", fmtNum(hDF, 0) + " h", params.plusesMesSiguiente !== false ? "se cobran en " + sigMes : "se cobran este mes", C.rojo, !(hDF > 0)),
     ficha("Vacaciones", vac ? String(vac.dias.length) : "0", vac ? vac.anio + " / " + vac.total + " en el año" : "", "#7FA39B", !(vac && vac.dias.length > 0)),
     ficha("Horas extra", heManual ? fmtEUR0(heImp) : fmtNum(heHoras || 0, 1).replace(",0", "") + " h", tieneHE ? fmtEUR(heImp) + (heOn ? " en " + sigMes : "") : "ninguna apuntada", C.terracota, !tieneHE),
-    ficha("Exceso del mes (días)", conCal ? fmtSigned(exc.mediaHorasDia > 0 ? excMes / exc.mediaHorasDia : 0, 1) : "—", conCal ? textoPendienteAnio(exc) : "sin calendario", excMes > 0.05 ? C.terracota : C.verde, !conCal || Math.abs(excMes) < 0.05));
+    ficha("Exceso", conCal ? fmtSigned(exc.mediaHorasDia > 0 ? excMes / exc.mediaHorasDia : 0, 1) + " d" : "—", conCal ? textoPendienteAnio(exc) : "sin calendario", excMes > 0.05 ? C.terracota : C.verde, !conCal || Math.abs(excMes) < 0.05));
   /* Barra de jornada */
   let jornada = null;
   if (conCal) {
@@ -5669,6 +5669,7 @@ function PanelMes({ year, mes, res, exc, vac, heHoras, heManual, heImporte, ingr
   }
   return h("div", null,
     h(Card, { style: { marginBottom: 10 } }, h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 8 } }, h("div", null, h("div", { style: { fontFamily: FS, fontSize: 10, letterSpacing: 1.2, color: C.gris, textTransform: "uppercase" } }, "Líquido estimado"), h("div", { style: { fontFamily: FM, fontSize: 24, fontWeight: 700, color: C.grafito } }, fmtEUR(res.liquido))), h("div", { style: { textAlign: "right" } }, estado, h("div", { style: { fontFamily: FS, fontSize: 10, color: C.gris } }, "bruto " + fmtEUR(res.bruto)))), h("div", { style: { display: "flex", height: 13, borderRadius: 7, overflow: "hidden", margin: "8px 0 6px" } }, h("div", { style: { width: pct(res.liquido), background: C.verde } }), h("div", { style: { width: pct(ss), background: "#9AA3AD" } }), h("div", { style: { width: pct(irpf), background: C.terracota } })), h("div", { style: { display: "flex", justifyContent: "space-between", fontFamily: FS, fontSize: 10, color: C.gris, gap: 4 } }, h("span", { style: { color: C.verde, fontWeight: 700 } }, "■ Cobras " + fmtNum(res.liquido, 2)), h("span", null, "■ S. Social " + fmtNum(ss, 2)), h("span", null, h("span", { style: { color: C.terracota } }, "■"), " IRPF " + fmtNum(irpf, 2)))),
+    h("div", { style: { fontFamily: FS, fontSize: 10, letterSpacing: 1.2, color: C.gris, textTransform: "uppercase", margin: "2px 2px 6px" } }, "Información de " + MESES[mes - 1].toLowerCase()),
     fichas,
     jornada);
 }

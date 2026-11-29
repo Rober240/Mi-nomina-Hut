@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.1 · noviembre 2026";
+const VERSION = "v15.2 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -3449,13 +3449,13 @@ function construirInforme(tipo, ctx) {
       const cnt = {};
       cods.forEach(c => { cnt[c] = 0; });
       let hM = 0;
-      (cuad[mm] || []).forEach(c => {
+      (cuad[mm] || []).slice(0, daysInMonth(year, mm)).forEach(c => {
         if (cnt[c] !== undefined) { cnt[c]++; tot[c]++; }
         const t = turnos[c];
         if (t && t.horas > 0) hM += t.horas;
       });
       tH += hM;
-      filas.push([MESES_CORTO[mm - 1]].concat(cods.map(c => cnt[c] || null), [hM || null]));
+      filas.push([MESES_CORTO[mm - 1]].concat(cods.map(c => cnt[c] || null), [hM || null, tH || null]));
     }
     const trabajo = cods.filter(c => turnos[c] && turnos[c].horas > 0);
     const nTrab = trabajo.reduce((a, c) => a + tot[c], 0);
@@ -3465,8 +3465,11 @@ function construirInforme(tipo, ctx) {
       const nota = (t.horas > 0 ? fmtNum(t.horas, 1).replace(",0", "") + " h cada uno · " + fmtNum(h, 0) + " h en total" : "") + (t.horas > 0 && nTrab ? " · " + fmtNum(tot[c] / nTrab * 100, 0) + " % de los turnos de trabajo" : "");
       return [c + " · " + (t.nombre || c), tot[c] + (tot[c] === 1 ? " día" : " días"), "t", nota];
     });
-    kv.push(["Turnos de trabajo en el año", nTrab, "n0", fmtNum(tH, 0) + " h", true]);
-    return { titulo: "Turnos del año " + year, archivo: "Turnos_" + year, secciones: [{ titulo: "Resumen del año", kv }, { titulo: "Mes a mes", cab: ["Mes"].concat(cods, ["Horas"]), fmts: ["t"].concat(cods.map(() => "n0"), ["n0"]), filas, total: ["Total"].concat(cods.map(c => tot[c]), [tH]), nota: "Según el calendario de Turnos. V = vacaciones, EX = días de compensación de exceso. Los días libres no se cuentan." }] };
+    kv.push(["Turnos de trabajo en el año", nTrab, "n0", "", true]);
+    const jor = p.jornadaAnual;
+    const dif = tH - jor;
+    const jorKv = [["Horas trabajadas en el año", tH, "h"], ["Jornada anual del convenio", jor, "h", "Art. 22 del convenio"], [dif > 0.005 ? "Te pasas de la jornada" : dif < -0.005 ? "Te faltan para la jornada" : "Justo en la jornada", Math.abs(dif), "h", dif > 0.005 ? "Exceso a compensar con descanso: " + fmtNum(anual.mediaHorasDia > 0 ? dif / anual.mediaHorasDia : 0, 1) + " jornadas" : "", true]];
+    return { titulo: "Turnos del año " + year, archivo: "Turnos_" + year, secciones: [{ titulo: "Horas frente a la jornada anual", kv: jorKv }, { titulo: "Turnos del año", kv }, { titulo: "Mes a mes", cab: ["Mes"].concat(cods, ["Horas", "Acum."]), fmts: ["t"].concat(cods.map(() => "n0"), ["n0", "n0"]), filas, total: ["Total"].concat(cods.map(c => tot[c]), [tH, " "]), nota: "Según el calendario de Turnos. Acum. = horas acumuladas desde enero, para compararlas con las " + fmtNum(jor, 0) + " h del año. V = vacaciones, EX = días de compensación de exceso. Los días libres no se cuentan." }] };
   }
   if (tipo === "dosanios") {
     const ya = year - 1;
@@ -6398,7 +6401,7 @@ function App() {
     cuadMes: cuad[mes],
     turnos: turnos,
     vac: {
-      dias: (cuad[mes] || []).map((c, i) => c === "V" ? i + 1 : 0).filter(Boolean),
+      dias: (cuad[mes] || []).slice(0, daysInMonth(year, mes)).map((c, i) => c === "V" ? i + 1 : 0).filter(Boolean),
       acum: anual.meses.slice(0, mes).reduce((a, x) => a + x.diasVacacion, 0),
       anio: anual.dVac,
       total: p.diasVacaciones

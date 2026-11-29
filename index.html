@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.7 · noviembre 2026";
+const VERSION = "v15.8 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -2963,6 +2963,11 @@ function Campo({
   nota,
   tipo
 }) {
+  /* Mientras se escribe se guarda el texto tal cual, para poder borrar el
+     campo entero (antes el 0 volvía a aparecer al vaciarlo). Al entrar en un
+     campo que vale 0 se vacía para escribir directamente. */
+  const [txt, setTxt] = useState(null);
+  const esTexto = tipo === "text";
   return /*#__PURE__*/React.createElement("div", {
     style: {
       marginBottom: 10
@@ -2983,9 +2988,18 @@ function Campo({
     }
   }, /*#__PURE__*/React.createElement("input", {
     type: tipo || "number",
+    inputMode: esTexto ? undefined : "decimal",
     step: step || "0.01",
-    value: valor,
-    onChange: e => onChange(tipo === "text" ? e.target.value : parseFloat(e.target.value) || 0),
+    value: esTexto ? valor : txt !== null ? txt : valor === null || valor === undefined ? "" : valor,
+    onFocus: () => {
+      if (!esTexto) setTxt(valor ? String(valor) : "");
+    },
+    onBlur: () => setTxt(null),
+    onChange: e => {
+      if (esTexto) return onChange(e.target.value);
+      setTxt(e.target.value);
+      onChange(parseFloat(e.target.value) || 0);
+    },
     style: {
       flex: 1,
       padding: "9px 10px",

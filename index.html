@@ -408,7 +408,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.16 · noviembre 2026";
+const VERSION = "v15.17 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -1121,7 +1121,7 @@ function calcularMes(year, mes, cuadranteMes, turnos, p, horaExtraAbonada, inclu
   const impSalarioBase = p.salarioBase;
   /* Por encima de convenio (pacto individual):
      - complemento fijo mensual: no entra en las pagas extra ni en el valor
-       hora (decisión de Roberto, 29/11/2026);
+       hora (decisión de los delegados, 29/11/2026);
      - guardias: precio por guardia, cobradas a mes vencido (las de octubre
        en la nómina de noviembre).
      Las dos cotizan y tributan como salario ordinario. */
@@ -2732,20 +2732,11 @@ function Bienvenida({
   }), /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: FS,
-      fontSize: grande ? 13.5 : 12,
-      color: "#93A1AD",
-      letterSpacing: 0.8,
-      textTransform: "uppercase",
-      marginBottom: 12
-    }
-  }, "Delegados de Personal"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontFamily: FS,
       fontSize: grande ? 19 : 16.5,
       color: "#E3D9CB",
-      lineHeight: 1.7
+      letterSpacing: 0.4
     }
-  }, "Roberto P. R.", /*#__PURE__*/React.createElement("br", null), "Pedro B. S.", /*#__PURE__*/React.createElement("br", null), "Juan Carlos P. M."), /*#__PURE__*/React.createElement("button", {
+  }, "Delegados de Personal"), /*#__PURE__*/React.createElement("button", {
     onClick: onCerrar,
     style: {
       marginTop: grande ? 40 : 30,
@@ -3410,7 +3401,7 @@ function informeHTML(inf, conPie) {
     }
     if (s.nota) h += "<div class='nota'>" + esc(s.nota) + "</div>";
   });
-  if (conPie) h += "<div class='pie'><b>Delegados de Personal · Mantenimiento SC HUT</b><br/>Roberto P. R. · Pedro B. S. · Juan Carlos P. M.<br/>Estimación orientativa. No sustituye a la nómina oficial. " + VERSION + " · generado el " + new Date().toLocaleDateString("es-ES") + ".</div>";
+  if (conPie) h += "<div class='pie'><b>Delegados de Personal · Mantenimiento SC HUT</b><br/>Estimación orientativa. No sustituye a la nómina oficial. " + VERSION + " · generado el " + new Date().toLocaleDateString("es-ES") + ".</div>";
   return h;
 }
 function informePDF(inf) {
@@ -6565,7 +6556,7 @@ function App() {
       });
       cuerpo = "<h1>Resumen anual " + year + "</h1>" + "<div class='sub'>Oficial de 1ª · Mantenimiento SC HUT · Convenio del Metal de Toledo</div>" + "<h2>Los doce meses</h2><table><tr><th>Mes</th><th>Días</th><th>Horas</th><th>Noct.</th><th>Dom/Fest</th><th>Bruto</th><th>Líquido</th></tr>" + filas + "<tr class='tot'><td>Total</td><td class='r'>" + anual.dTrab + "</td><td class='r'>" + fmtNum(anual.hTrab, 0) + "</td><td class='r'>" + fmtNum(anual.hNoct, 0) + "</td><td class='r'>" + fmtNum(anual.hDom + anual.hFest, 0) + "</td><td class='r'>" + fmtEUR0(anual.sumBruto) + "</td><td class='r'>" + fmtEUR0(anual.sumLiquido) + "</td></tr></table>" + "<h2>Exceso de jornada</h2><table>" + fila("Exceso de referencia (jornada L-V de " + refer.horasDia + " h)", fmtH(refer.excesoHoras) + " · " + fmtNum(refer.excesoDias, 1) + " jornadas", refer.laborablesNetos + " laborables netos − " + p.diasVacaciones + " vacaciones = " + refer.diasEfectivos + " días; jornada de convenio " + fmtH(refer.jornadaConvenio)) + fila("Exceso según el calendario real", fmtH(anual.exceso) + " · " + fmtNum(anual.excesoJornadas, 1) + " jornadas", fmtH(anual.hTrab) + " trabajadas frente a " + fmtH(p.jornadaAnual) + " de convenio") + (anual.exceso > 0 ? fila("Valor si se abonara", fmtEUR(anual.excesoValor), "A " + fmtEUR(p.horaExtraValor) + "/h") : "") + "</table>" + "<h2>Vacaciones</h2><table>" + fila("Días del año", p.diasVacaciones) + fila("Disfrutados", anual.dVac) + fila("Pendientes", p.diasVacaciones - anual.dVac) + fila("Días de exceso disfrutados", fmtDias(anual.dExc)) + "</table>" + "<h2>Pagas y total</h2><table>" + fila("Paga de julio", fmtEUR(anual.pagaJulio)) + fila("Paga de diciembre", fmtEUR(anual.pagaDiciembre)) + fila("Paga de septiembre", fmtEUR(anual.pagaSeptiembre)) + (anual.pagasYaEnMeses > 0 ? fila("Ya contadas en su mes", fmtEUR(anual.pagasYaEnMeses), "No se vuelven a sumar") : "") + "<tr class='tot'><td>BRUTO ANUAL</td><td class='r'>" + fmtEUR(anual.brutoAnual) + "</td></tr>" + "<tr class='tot'><td>LÍQUIDO ANUAL ESTIMADO</td><td class='r'>" + fmtEUR(anual.liquidoAnual) + "</td></tr></table>";
     }
-    const pie = "<div class='pie'><b>Delegados de Personal · Mantenimiento SC HUT</b><br/>" + "Roberto P. R. · Pedro B. S. · Juan Carlos P. M.<br/>" + "Estimaci\u00f3n orientativa. No sustituye a la n\u00f3mina oficial. " + VERSION + " · generado el " + new Date().toLocaleDateString("es-ES") + ".</div>";
+    const pie = "<div class='pie'><b>Delegados de Personal · Mantenimiento SC HUT</b><br/>" + "Estimaci\u00f3n orientativa. No sustituye a la n\u00f3mina oficial. " + VERSION + " · generado el " + new Date().toLocaleDateString("es-ES") + ".</div>";
     const w = window.open("", "_blank");
     if (!w) {
       alert("El navegador ha bloqueado la ventana. Permite las ventanas emergentes para exportar.");
@@ -6903,14 +6894,6 @@ function App() {
       marginBottom: 5
     }
   }, "Delegados de Personal · Mantenimiento SC HUT"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontFamily: FS,
-      fontSize: 11.5,
-      color: C.grafito,
-      lineHeight: 1.6,
-      marginBottom: 9
-    }
-  }, "Roberto P. R. · Pedro B. S. · Juan Carlos P. M."), /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: FM,
       fontSize: 9.5,

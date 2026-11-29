@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.11 · noviembre 2026";
+const VERSION = "v15.12 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -5457,7 +5457,7 @@ function TabMes({
     style: enlaceBtn
   }, "Volver a calcular por horas")))), exc && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Plegable, {
     titulo: "Exceso de jornada · " + MESES[mes - 1].toLowerCase(),
-    subtitulo: exc.conCalendario ? "Mes " + fmtSigned(exc.excesoMes, 1) + " h · acumulado " + fmtSigned(exc.excesoAcumCal, 1) + " h" : "Mes sin calendario",
+    subtitulo: exc.conCalendario ? "Mes " + fmtSigned(exc.excesoMes, 1) + " h · " + textoPendienteAnio(exc) : "Mes sin calendario",
     color: C.terracota,
     abierto: !!abiertos.exc,
     onToggle: () => alterna("exc")
@@ -5491,14 +5491,18 @@ function TabMes({
     bold: true,
     color: exc.excesoMes > 0 ? C.terracota : C.verde
   }), /*#__PURE__*/React.createElement(Row, {
-    label: "Acumulado del año",
-    value: fmtSigned(exc.excesoAcumCal, 1) + " h",
+    label: "Pendiente del año",
+    value: fmtSigned(exc.pendienteAnio || 0, 1) + " h",
     bold: true,
-    color: exc.excesoAcumCal > 0 ? C.terracota : C.verde,
-    nota: "Suma de los meses con calendario hasta este mes"
+    color: (exc.pendienteAnio || 0) > 0.05 ? C.terracota : C.verde,
+    nota: "Con el calendario del año entero, igual que en la pestaña Año" + (exc.anioCompleto ? "" : ". Provisional: falta rellenar el calendario")
   }), /*#__PURE__*/React.createElement(Row, {
-    label: "En jornadas",
-    value: fmtSigned(exc.mediaHorasDia > 0 ? exc.excesoAcumCal / exc.mediaHorasDia : 0, 1),
+    label: "Acumulado hasta este mes",
+    value: fmtSigned(exc.excesoAcumCal, 1) + " h",
+    nota: "Orientativo: las 1756 h repartidas por días naturales. Sube y baja durante el año y solo cuadra al cerrar diciembre"
+  }), /*#__PURE__*/React.createElement(Row, {
+    label: "Pendiente en jornadas",
+    value: fmtSigned(exc.mediaHorasDia > 0 ? (exc.pendienteAnio || 0) / exc.mediaHorasDia : 0, 1),
     nota: "Media de " + fmtH(exc.mediaHorasDia) + " por día trabajado"
   }), /*#__PURE__*/React.createElement(Row, {
     label: "Días de exceso (EX)",
@@ -5605,6 +5609,13 @@ function contrasteNomina(calc, nomina, banco) {
   return { lineas: lineas, alerta: alerta, resumen: resumen };
 }
 
+/* Lo que queda del año según el calendario entero (lo mismo que en Año). */
+function textoPendienteAnio(exc) {
+  const v = exc.pendienteAnio || 0;
+  const t = Math.abs(v) < 0.05 ? "año cuadrado (0 h)" : v > 0 ? "pendiente del año " + fmtNum(v, 1) + " h" : "año por debajo " + fmtNum(-v, 1) + " h";
+  return t + (exc.anioCompleto ? "" : " (provisional)");
+}
+
 /* ============================================================
    PANEL DEL MES: todo lo importante de un vistazo
    ============================================================ */
@@ -5644,7 +5655,7 @@ function PanelMes({ year, mes, res, exc, vac, heHoras, heManual, heImporte, ingr
     ficha("Dom. y fest.", fmtNum(hDF, 0) + " h", params.plusesMesSiguiente !== false ? "se cobran en " + sigMes : "se cobran este mes", C.rojo, !(hDF > 0)),
     ficha("Vacaciones", vac ? String(vac.dias.length) : "0", vac ? vac.anio + " / " + vac.total + " en el año" : "", "#7FA39B", !(vac && vac.dias.length > 0)),
     ficha("Horas extra", heManual ? fmtEUR0(heImp) : fmtNum(heHoras || 0, 1).replace(",0", "") + " h", tieneHE ? fmtEUR(heImp) + (heOn ? " en " + sigMes : "") : "ninguna apuntada", C.terracota, !tieneHE),
-    ficha("Exceso", conCal ? fmtSigned(excMes, 1) : "—", conCal ? fmtSigned(exc.excesoAcumCal, 1) + " h en el año" : "sin calendario", excMes > 0.05 ? C.terracota : C.verde, !conCal || Math.abs(excMes) < 0.05));
+    ficha("Exceso del mes", conCal ? fmtSigned(excMes, 1) : "—", conCal ? textoPendienteAnio(exc) : "sin calendario", excMes > 0.05 ? C.terracota : C.verde, !conCal || Math.abs(excMes) < 0.05));
   /* Barra de jornada */
   let jornada = null;
   if (conCal) {
@@ -6757,7 +6768,9 @@ function App() {
     res: resMes,
     proximo: proximo,
     exc: Object.assign({}, anual.meses[mes - 1], {
-      mediaHorasDia: anual.mediaHorasDia
+      mediaHorasDia: anual.mediaHorasDia,
+      pendienteAnio: anual.exceso,
+      anioCompleto: revision ? revision.completo : false
     }),
     params: p,
     heHoras: normalizaHE(he[mes]).horas,

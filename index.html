@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.5 · noviembre 2026";
+const VERSION = "v15.6 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -456,7 +456,7 @@ const TURNOS_DEFAULT = {
     esVacacion: true
   },
   EX: {
-    nombre: "Compensa exceso",
+    nombre: "Día de exceso",
     inicio: null,
     horas: 0,
     color: "#A88C4A",
@@ -467,7 +467,7 @@ const TURNOS_DEFAULT = {
      para compensar un resto de exceso que no llega a una jornada entera.
      La hora de entrada es orientativa: el trabajador la ajusta en Turnos. */
   EX4: {
-    nombre: "Medio exceso (4 h)",
+    nombre: "Medio día de exceso (4 h)",
     inicio: "07:00",
     horas: 4,
     color: "#C9AE6E",
@@ -493,6 +493,9 @@ function normalizaTurnos(guardados) {
     const base = TURNOS_DEFAULT[cod];
     const g = guardados && guardados[cod] ? guardados[cod] : null;
     const t = Object.assign({}, base, g || {});
+    /* Nombres antiguos de fábrica: se cambian por los nuevos. Si el
+       trabajador puso uno propio, se respeta. */
+    if (g && ({ "Compensa exceso": 1, "Medio exceso (4 h)": 1 })[g.nombre]) t.nombre = base.nombre;
     let h = typeof t.horas === "string" ? parseFloat(t.horas.replace(",", ".")) : t.horas;
     if (!(typeof h === "number" && isFinite(h) && h >= 0)) h = NaN;
     if (isNaN(h) || (h === 0 && t.inicio && base.horas > 0)) {
@@ -3481,7 +3484,7 @@ function construirInforme(tipo, ctx) {
     return {
       titulo: "Resumen anual " + year,
       archivo: "Resumen_" + year,
-      secciones: [{ titulo: "Los doce meses", cab: ["Mes", "Días", "Horas", "Noct.", "D/F", "H. extra", "Bruto", "Líquido"], fmts: ["t", "n0", "n0", "n0", "n0", "eur0", "eur0", "eur0"], filas: meses, total: ["Total", anual.dTrab, anual.hTrab, anual.hNoct, anual.hDom + anual.hFest, anual.sumHE, anual.sumBruto, anual.sumLiquido], nota: "Noct. y D/F son las horas que se cobran ese mes (trabajadas el mes anterior)." }, { titulo: "Exceso de jornada, mes a mes", cab: ["Mes", "Horas", "Tocan", "Exceso", "Acum.", "Jorn.", "EX"], fmts: ["t", "n0", "n0", "s1", "s1", "s1", "t"], filas: exc, nota: "Jornada de " + fmtNum(p.jornadaAnual, 0) + " h repartida por días naturales. Solo cuentan los meses con calendario. Jorn. = acumulado en jornadas. EX = días de compensación del mes / del año." }, { titulo: "Exceso de jornada", kv: excKv }, { titulo: "Vacaciones", kv: [["Días del año", p.diasVacaciones, "n0"], ["Disfrutados", anual.dVac, "n0"], ["Pendientes", p.diasVacaciones - anual.dVac, "n0"], ["Días de compensación de exceso (EX)", anual.dExc, "n0"]] }, { titulo: "Pagas extraordinarias y total", kv: pagas }]
+      secciones: [{ titulo: "Los doce meses", cab: ["Mes", "Días", "Horas", "Noct.", "D/F", "H. extra", "Bruto", "Líquido"], fmts: ["t", "n0", "n0", "n0", "n0", "eur0", "eur0", "eur0"], filas: meses, total: ["Total", anual.dTrab, anual.hTrab, anual.hNoct, anual.hDom + anual.hFest, anual.sumHE, anual.sumBruto, anual.sumLiquido], nota: "Noct. y D/F son las horas que se cobran ese mes (trabajadas el mes anterior)." }, { titulo: "Exceso de jornada, mes a mes", cab: ["Mes", "Horas", "Tocan", "Exceso", "Acum.", "Jorn.", "EX"], fmts: ["t", "n0", "n0", "s1", "s1", "s1", "t"], filas: exc, nota: "Jornada de " + fmtNum(p.jornadaAnual, 0) + " h repartida por días naturales. Solo cuentan los meses con calendario. Jorn. = acumulado en jornadas. EX = días de exceso del mes / del año." }, { titulo: "Exceso de jornada", kv: excKv }, { titulo: "Vacaciones", kv: [["Días del año", p.diasVacaciones, "n0"], ["Disfrutados", anual.dVac, "n0"], ["Pendientes", p.diasVacaciones - anual.dVac, "n0"], ["Días de exceso disfrutados (EX)", fmtDias(anual.dExc), "t"]] }, { titulo: "Pagas extraordinarias y total", kv: pagas }]
     };
   }
   if (tipo === "banco") {
@@ -3564,15 +3567,15 @@ function construirInforme(tipo, ctx) {
     const provis = rev && !rev.completo ? " · provisional hasta completar el calendario" : "";
     const jorKv = [["Horas trabajadas en el año", tH, "h", "Solo turnos del calendario, sin horas extra"], ["Jornada anual del convenio", jor, "h", "Art. 22 del convenio"]];
     if (hx > 0) {
-      jorKv.push(["Exceso generado", dif + hx, "h", "Lo que pasarías de la jornada sin los días EX"]);
-      jorKv.push(["Disfrutado en días EX", hx, "h", fmtDias(anual.dExc) + " días de compensación"]);
+      jorKv.push(["Exceso generado", dif + hx, "h", "Lo que pasarías de la jornada sin los días de exceso"]);
+      jorKv.push(["Disfrutado en días de exceso", hx, "h", fmtDias(anual.dExc) + " días de exceso (EX)"]);
     }
     jorKv.push([dif > 0.005 ? hx > 0 ? "Pendiente de disfrutar" : "Te pasas de la jornada" : dif < -0.005 ? "Por debajo de la jornada" : "Justo en la jornada", Math.abs(dif), "h", (dif > 0.005 ? "Exceso a compensar con descanso: " + fmtNum(anual.mediaHorasDia > 0 ? dif / anual.mediaHorasDia : 0, 1) + " jornadas" : "") + provis, true]);
     const revKv = [];
     if (rev && rev.sinMarcar.length) revKv.push(["Laborables sin marcar", rev.sinMarcar.length, "n0", textoSinMarcar(rev.sinMarcar)]);
     if (rev && rev.mesesSinCal.length) revKv.push(["Meses sin rellenar", textoMeses(rev.mesesSinCal), "t", "El exceso es provisional"]);
     if (rev && rev.debajo) revKv.push(["Por debajo de la jornada", rev.faltan, "h", "Revisa si falta algún turno. Si es por baja, permiso o reducción de jornada, es normal."]);
-    return { titulo: "Turnos del año " + year, archivo: "Turnos_" + year, secciones: [{ titulo: "Horas frente a la jornada anual", kv: jorKv }].concat(revKv.length ? [{ titulo: "Revisión del calendario", kv: revKv }] : []).concat([{ titulo: "Turnos del año", kv }, { titulo: "Mes a mes", cab: ["Mes"].concat(cods, ["Horas", "Acum."]), fmts: ["t"].concat(cods.map(() => "n0"), ["n0", "n0"]), filas, total: ["Total"].concat(cods.map(c => tot[c]), [tH, " "]), nota: "Según el calendario de Turnos. Acum. = horas acumuladas desde enero, para compararlas con las " + fmtNum(jor, 0) + " h del año. V = vacaciones, EX = días de compensación de exceso, EX4 = medio exceso (4 h trabajadas y 4 libradas). Los días libres no se cuentan." }]) };
+    return { titulo: "Turnos del año " + year, archivo: "Turnos_" + year, secciones: [{ titulo: "Horas frente a la jornada anual", kv: jorKv }].concat(revKv.length ? [{ titulo: "Revisión del calendario", kv: revKv }] : []).concat([{ titulo: "Turnos del año", kv }, { titulo: "Mes a mes", cab: ["Mes"].concat(cods, ["Horas", "Acum."]), fmts: ["t"].concat(cods.map(() => "n0"), ["n0", "n0"]), filas, total: ["Total"].concat(cods.map(c => tot[c]), [tH, " "]), nota: "Según el calendario de Turnos. Acum. = horas acumuladas desde enero, para compararlas con las " + fmtNum(jor, 0) + " h del año. V = vacaciones, EX = día de exceso, EX4 = medio día de exceso (4 h trabajadas y 4 libradas). Los días libres no se cuentan." }]) };
   }
   if (tipo === "dosanios") {
     const ya = year - 1;
@@ -5408,7 +5411,7 @@ function TabMes({
     value: fmtSigned(exc.mediaHorasDia > 0 ? exc.excesoAcumCal / exc.mediaHorasDia : 0, 1),
     nota: "Media de " + fmtH(exc.mediaHorasDia) + " por día trabajado"
   }), /*#__PURE__*/React.createElement(Row, {
-    label: "Días de compensación (EX)",
+    label: "Días de exceso (EX)",
     value: fmtDias(exc.diasExceso) + " este mes · " + fmtDias(exc.diasExcesoAcum) + " en el año",
     nota: "Los EX ya están descontados de las horas trabajadas"
   }))))), /*#__PURE__*/React.createElement(Plegable, {
@@ -5655,10 +5658,10 @@ function TabAnio({
     valor: vacRestantes,
     color: vacRestantes < 0 ? C.rojo : C.verde
   }), /*#__PURE__*/React.createElement(Mini, {
-    label: "Días de compensación",
+    label: "Días de exceso",
     valor: fmtDias(anual.dExc),
     color: C.terracota
-  })), /*#__PURE__*/React.createElement(Aviso, null, "Marca los días en el calendario como ", /*#__PURE__*/React.createElement("b", null, "V"), " si son vacaciones y como ", /*#__PURE__*/React.createElement("b", null, "EX"), " si compensan exceso de jornada. Son conceptos distintos y conviene no mezclarlos.")), /*#__PURE__*/React.createElement(Titulo, {
+  })), /*#__PURE__*/React.createElement(Aviso, null, "Marca los días en el calendario como ", /*#__PURE__*/React.createElement("b", null, "V"), " si son vacaciones y como ", /*#__PURE__*/React.createElement("b", null, "EX"), " si son días de exceso según el calendario laboral. Son conceptos distintos y conviene no mezclarlos.")), /*#__PURE__*/React.createElement(Titulo, {
     texto: "Exceso de jornada",
     color: C.terracota
   }), /*#__PURE__*/React.createElement(Card, {
@@ -5742,11 +5745,11 @@ function TabAnio({
   }), avisosJornada(revision, params.jornadaAnual), anual.hExcDisfr > 0 && /*#__PURE__*/React.createElement(Row, {
     label: "Exceso generado",
     value: fmtH(anual.excesoGenerado),
-    nota: "Lo que pasarías de la jornada sin los días EX"
+    nota: "Lo que pasarías de la jornada sin los días de exceso"
   }), anual.hExcDisfr > 0 && /*#__PURE__*/React.createElement(Row, {
-    label: "Disfrutado en días EX",
+    label: "Disfrutado en días de exceso",
     value: "− " + fmtH(anual.hExcDisfr),
-    nota: fmtDias(anual.dExc) + (anual.dExc === 1 ? " día" : " días") + " de compensación"
+    nota: fmtDias(anual.dExc) + (anual.dExc === 1 ? " día" : " días") + " de exceso (EX)"
   }), /*#__PURE__*/React.createElement(Row, {
     label: anual.exceso >= 0 ? anual.hExcDisfr > 0 ? "Pendiente de disfrutar" : "Exceso" : "Por debajo de la jornada",
     value: fmtH(Math.abs(anual.exceso)),
@@ -6421,7 +6424,7 @@ function App() {
       anual.meses.forEach((m2, i) => {
         filas += "<tr><td>" + MESES[i] + "</td><td class='r'>" + m2.diasTrabajados + "</td><td class='r'>" + fmtNum(m2.horasTrabajadas, 0) + "</td><td class='r'>" + fmtNum(m2.horasNocturnas, 0) + "</td><td class='r'>" + fmtNum(m2.horasDomingo + m2.horasFestivo, 0) + "</td><td class='r'>" + fmtEUR0(m2.bruto) + "</td><td class='r b'>" + fmtEUR0(m2.liquido) + "</td></tr>";
       });
-      cuerpo = "<h1>Resumen anual " + year + "</h1>" + "<div class='sub'>Oficial de 1ª · Mantenimiento SC HUT · Convenio del Metal de Toledo</div>" + "<h2>Los doce meses</h2><table><tr><th>Mes</th><th>Días</th><th>Horas</th><th>Noct.</th><th>Dom/Fest</th><th>Bruto</th><th>Líquido</th></tr>" + filas + "<tr class='tot'><td>Total</td><td class='r'>" + anual.dTrab + "</td><td class='r'>" + fmtNum(anual.hTrab, 0) + "</td><td class='r'>" + fmtNum(anual.hNoct, 0) + "</td><td class='r'>" + fmtNum(anual.hDom + anual.hFest, 0) + "</td><td class='r'>" + fmtEUR0(anual.sumBruto) + "</td><td class='r'>" + fmtEUR0(anual.sumLiquido) + "</td></tr></table>" + "<h2>Exceso de jornada</h2><table>" + fila("Exceso de referencia (jornada L-V de " + refer.horasDia + " h)", fmtH(refer.excesoHoras) + " · " + fmtNum(refer.excesoDias, 1) + " jornadas", refer.laborablesNetos + " laborables netos − " + p.diasVacaciones + " vacaciones = " + refer.diasEfectivos + " días; jornada de convenio " + fmtH(refer.jornadaConvenio)) + fila("Exceso según el calendario real", fmtH(anual.exceso) + " · " + fmtNum(anual.excesoJornadas, 1) + " jornadas", fmtH(anual.hTrab) + " trabajadas frente a " + fmtH(p.jornadaAnual) + " de convenio") + (anual.exceso > 0 ? fila("Valor si se abonara", fmtEUR(anual.excesoValor), "A " + fmtEUR(p.horaExtraValor) + "/h") : "") + "</table>" + "<h2>Vacaciones</h2><table>" + fila("Días del año", p.diasVacaciones) + fila("Disfrutados", anual.dVac) + fila("Pendientes", p.diasVacaciones - anual.dVac) + fila("Días de compensación de exceso", anual.dExc) + "</table>" + "<h2>Pagas y total</h2><table>" + fila("Paga de julio", fmtEUR(anual.pagaJulio)) + fila("Paga de diciembre", fmtEUR(anual.pagaDiciembre)) + fila("Paga de septiembre", fmtEUR(anual.pagaSeptiembre)) + (anual.pagasYaEnMeses > 0 ? fila("Ya contadas en su mes", fmtEUR(anual.pagasYaEnMeses), "No se vuelven a sumar") : "") + "<tr class='tot'><td>BRUTO ANUAL</td><td class='r'>" + fmtEUR(anual.brutoAnual) + "</td></tr>" + "<tr class='tot'><td>LÍQUIDO ANUAL ESTIMADO</td><td class='r'>" + fmtEUR(anual.liquidoAnual) + "</td></tr></table>";
+      cuerpo = "<h1>Resumen anual " + year + "</h1>" + "<div class='sub'>Oficial de 1ª · Mantenimiento SC HUT · Convenio del Metal de Toledo</div>" + "<h2>Los doce meses</h2><table><tr><th>Mes</th><th>Días</th><th>Horas</th><th>Noct.</th><th>Dom/Fest</th><th>Bruto</th><th>Líquido</th></tr>" + filas + "<tr class='tot'><td>Total</td><td class='r'>" + anual.dTrab + "</td><td class='r'>" + fmtNum(anual.hTrab, 0) + "</td><td class='r'>" + fmtNum(anual.hNoct, 0) + "</td><td class='r'>" + fmtNum(anual.hDom + anual.hFest, 0) + "</td><td class='r'>" + fmtEUR0(anual.sumBruto) + "</td><td class='r'>" + fmtEUR0(anual.sumLiquido) + "</td></tr></table>" + "<h2>Exceso de jornada</h2><table>" + fila("Exceso de referencia (jornada L-V de " + refer.horasDia + " h)", fmtH(refer.excesoHoras) + " · " + fmtNum(refer.excesoDias, 1) + " jornadas", refer.laborablesNetos + " laborables netos − " + p.diasVacaciones + " vacaciones = " + refer.diasEfectivos + " días; jornada de convenio " + fmtH(refer.jornadaConvenio)) + fila("Exceso según el calendario real", fmtH(anual.exceso) + " · " + fmtNum(anual.excesoJornadas, 1) + " jornadas", fmtH(anual.hTrab) + " trabajadas frente a " + fmtH(p.jornadaAnual) + " de convenio") + (anual.exceso > 0 ? fila("Valor si se abonara", fmtEUR(anual.excesoValor), "A " + fmtEUR(p.horaExtraValor) + "/h") : "") + "</table>" + "<h2>Vacaciones</h2><table>" + fila("Días del año", p.diasVacaciones) + fila("Disfrutados", anual.dVac) + fila("Pendientes", p.diasVacaciones - anual.dVac) + fila("Días de exceso disfrutados", fmtDias(anual.dExc)) + "</table>" + "<h2>Pagas y total</h2><table>" + fila("Paga de julio", fmtEUR(anual.pagaJulio)) + fila("Paga de diciembre", fmtEUR(anual.pagaDiciembre)) + fila("Paga de septiembre", fmtEUR(anual.pagaSeptiembre)) + (anual.pagasYaEnMeses > 0 ? fila("Ya contadas en su mes", fmtEUR(anual.pagasYaEnMeses), "No se vuelven a sumar") : "") + "<tr class='tot'><td>BRUTO ANUAL</td><td class='r'>" + fmtEUR(anual.brutoAnual) + "</td></tr>" + "<tr class='tot'><td>LÍQUIDO ANUAL ESTIMADO</td><td class='r'>" + fmtEUR(anual.liquidoAnual) + "</td></tr></table>";
     }
     const pie = "<div class='pie'><b>Delegados de Personal · Mantenimiento SC HUT</b><br/>" + "Roberto P. R. · Pedro B. S. · Juan Carlos P. M.<br/>" + "Estimaci\u00f3n orientativa. No sustituye a la n\u00f3mina oficial. " + VERSION + " · generado el " + new Date().toLocaleDateString("es-ES") + ".</div>";
     const w = window.open("", "_blank");

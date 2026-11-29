@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v14.2 · noviembre 2026 · prueba";
+const VERSION = "v14.3 · noviembre 2026 · prueba";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -4431,7 +4431,8 @@ function TabMes({
   criterioLiq,
   setCriterioLiq,
   onLimpiar,
-  onImprimir
+  onImprimir,
+  vac
 }) {
   const [abiertos, setAbiertos] = useState({});
   const alterna = k => setAbiertos(prev => Object.assign({}, prev, {
@@ -4485,7 +4486,19 @@ function TabMes({
     label: "Domingos y festivos",
     valor: fmtNum(res.horasDomingoTrab + res.horasFestivoTrab, 0) + " h",
     color: res.horasDomingoTrab + res.horasFestivoTrab > 0 ? C.rojo : C.gris
-  }))), res.desfasePluses && /*#__PURE__*/React.createElement("div", {
+  }))), vac && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 11.5,
+      lineHeight: 1.5,
+      padding: "9px 11px",
+      borderRadius: 9,
+      marginBottom: 10,
+      background: "#7FA39B1F",
+      border: "1px solid #7FA39B66",
+      color: C.grafito
+    }
+  }, /*#__PURE__*/React.createElement("b", null, "Vacaciones: "), vac.dias.length === 0 ? "ninguna este mes" : vac.dias.length + (vac.dias.length === 1 ? " día" : " días") + " este mes (" + vac.dias.join(", ") + ")", ". Hasta este mes: ", /*#__PURE__*/React.createElement("b", null, vac.acum + " de " + vac.total), ". En todo el año llevas " + vac.anio + " marcados", vac.anio < vac.total ? "; quedan " + (vac.total - vac.anio) + " por marcar." : vac.anio > vac.total ? ": pasas de " + vac.total + ", revisa el calendario." : ", no queda ninguno."), res.desfasePluses && /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: FS,
       fontSize: 11,
@@ -6085,7 +6098,13 @@ function App() {
     setAjusteLiq: setAjusteLiq,
     criterioLiq: criterioLiq,
     setCriterioLiq: setCriterioLiq,
-    onLimpiar: () => setLimpiezaAbierta(true)
+    onLimpiar: () => setLimpiezaAbierta(true),
+    vac: {
+      dias: (cuad[mes] || []).map((c, i) => c === "V" ? i + 1 : 0).filter(Boolean),
+      acum: anual.meses.slice(0, mes).reduce((a, x) => a + x.diasVacacion, 0),
+      anio: anual.dVac,
+      total: p.diasVacaciones
+    }
   }), tab === "anio" && /*#__PURE__*/React.createElement(TabAnio, {
     year: year,
     anual: anual,

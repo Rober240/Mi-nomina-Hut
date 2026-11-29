@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v14.9 · noviembre 2026 · prueba";
+const VERSION = "v15 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -3264,9 +3264,15 @@ function fmtCelda(v, f) {
   }
 }
 const INFORME_CSS = ".inf{font-family:Helvetica,Arial,sans-serif;color:#1F2933;font-size:12px}" + ".inf h1{font-size:17px;margin:0 0 3px}.inf h2{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:#B4552D;margin:18px 0 6px;border-bottom:1px solid #E3D9CB;padding-bottom:3px}" + ".inf .sub{color:#6B7280;font-size:11px;margin-bottom:10px}.inf .nota{color:#6B7280;font-size:10px;margin:4px 0 0;line-height:1.4}" + ".inf .tw{overflow-x:auto}.inf table{border-collapse:collapse;width:100%;font-size:11px}.inf td{padding:4px 3px;border-bottom:1px solid #F2EDE6;vertical-align:top}" + ".inf .r{text-align:right;white-space:nowrap}.inf .tot td{background:#F2EDE6;font-weight:700}.inf .n{font-size:9px;color:#6B7280}" + ".inf th{background:#1F2933;color:#fff;padding:5px 4px;font-size:10px;text-align:right;white-space:nowrap}.inf th:first-child{text-align:left}" + ".inf table.c{font-size:9px}.inf table.c td,.inf table.c th{padding:3px 1px;min-width:13px}" + ".inf .pie{margin-top:22px;font-size:9px;color:#6B7280;border-top:1px solid #E3D9CB;padding-top:6px}";
+function subtituloInforme(inf) {
+  return (inf.trabajador ? inf.trabajador + " · " : "") + (inf.categoria || "Oficial 1ª") + " · Mantenimiento SC HUT · Convenio del Metal de Toledo";
+}
+function sinAcentos(t) {
+  return String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+}
 function informeHTML(inf, conPie) {
   const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  let h = "<h1>" + esc(inf.titulo) + "</h1><div class='sub'>Oficial de 1ª · Mantenimiento SC HUT · Convenio del Metal de Toledo</div>";
+  let h = "<h1>" + esc(inf.titulo) + "</h1><div class='sub'>" + esc(subtituloInforme(inf)) + "</div>";
   inf.secciones.forEach(s => {
     h += "<h2>" + esc(s.titulo) + "</h2>";
     if (s.kv) {
@@ -3302,7 +3308,7 @@ function informePDF(inf) {
 }
 function informeExcel(inf) {
   const num = v => typeof v === "number" ? Math.round(v * 100) / 100 : v === null || v === undefined ? "" : v;
-  const aoa = [[inf.titulo], ["Oficial de 1ª · Mantenimiento SC HUT · Convenio del Metal de Toledo"], []];
+  const aoa = [[inf.titulo], [subtituloInforme(inf)], []];
   inf.secciones.forEach(s => {
     aoa.push([s.titulo.toUpperCase()]);
     if (s.kv) s.kv.forEach(k => aoa.push([k[0], k[2] === "neg" ? -Math.abs(num(k[1])) : num(k[1]), k[3] || ""]));
@@ -3343,6 +3349,14 @@ function resumenFindesFestivos(y, cuadY, cuadPrev, turnos, festivos) {
     }
   }
   return r;
+}
+function conTrabajador(inf, perfil) {
+  const n = perfil && perfil.nombre ? perfil.nombre.trim() : "";
+  return Object.assign({}, inf, {
+    trabajador: n,
+    categoria: perfil && perfil.categoria || "Oficial 1ª",
+    archivo: inf.archivo + (n ? "_" + sinAcentos(n) : "")
+  });
 }
 function construirInforme(tipo, ctx) {
   const { year, m, anual, refer, p, ing, liquidacion } = ctx;
@@ -3522,7 +3536,9 @@ function TabParametros({
   setTurnosRotativos,
   setPagasProrrateadas,
   turnos,
-  setTurnos
+  setTurnos,
+  perfil,
+  setPerfil
 }) {
   const [abierto, setAbierto] = useState("salario");
   const [nf, setNf] = useState({
@@ -3538,7 +3554,61 @@ function TabParametros({
   }).length;
   const tg = k => setAbierto(abierto === k ? null : k);
   const fileRef = useRef(null);
-  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+  const campoTxt = (label, valor, clave, ph) => /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      minWidth: 0
+    }
+  }, /*#__PURE__*/React.createElement("label", {
+    style: {
+      fontFamily: FS,
+      fontSize: 10.5,
+      color: C.gris
+    }
+  }, label), /*#__PURE__*/React.createElement("input", {
+    type: "text",
+    value: valor || "",
+    placeholder: ph,
+    onChange: e => setPerfil(Object.assign({}, perfil, {
+      [clave]: e.target.value
+    })),
+    style: {
+      width: "100%",
+      padding: "9px 10px",
+      borderRadius: 8,
+      border: "1px solid " + C.arena2,
+      fontFamily: FS,
+      fontSize: 14,
+      boxSizing: "border-box",
+      background: "#fff"
+    }
+  }));
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Card, {
+    style: {
+      marginBottom: 10
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 13,
+      fontWeight: 700,
+      color: C.grafito,
+      marginBottom: 8
+    }
+  }, "Trabajador"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8
+    }
+  }, campoTxt("Nombre", perfil.nombre, "nombre", "Nombre y apellidos"), campoTxt("Categoría", perfil.categoria, "categoria", "Oficial 1ª")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 10.5,
+      color: C.gris,
+      marginTop: 6,
+      lineHeight: 1.4
+    }
+  }, "Sale en la cabecera y en los informes. Se guarda solo en este móvil.")), /*#__PURE__*/React.createElement("div", {
     style: {
       marginBottom: 10
     }
@@ -4557,7 +4627,9 @@ function TabMes({
   setCriterioLiq,
   onLimpiar,
   onImprimir,
-  vac
+  vac,
+  cuadMes,
+  turnos
 }) {
   const [abiertos, setAbiertos] = useState({});
   const alterna = k => setAbiertos(prev => Object.assign({}, prev, {
@@ -4587,39 +4659,21 @@ function TabMes({
     style: navBtn
   }, /*#__PURE__*/React.createElement(IcRight, {
     size: 17
-  }))), /*#__PURE__*/React.createElement(Card, {
-    style: {
-      marginBottom: 10
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "grid",
-      gridTemplateColumns: "1fr 1fr",
-      gap: 10
-    }
-  }, /*#__PURE__*/React.createElement(Mini, {
-    label: "Días trabajados",
-    valor: res.diasTrabajados
-  }), /*#__PURE__*/React.createElement(Mini, {
-    label: "Horas",
-    valor: fmtNum(res.horasTrabajadas, 0)
-  }), /*#__PURE__*/React.createElement(Mini, {
-    label: "Nocturnas",
-    valor: fmtNum(res.horasNocturnasTrab, 1),
-    color: res.horasNocturnasTrab > 0 ? C.grafito : C.gris
-  }), /*#__PURE__*/React.createElement(Mini, {
-    label: "Domingos y festivos",
-    valor: fmtNum(res.horasDomingoTrab + res.horasFestivoTrab, 0) + " h",
-    color: res.horasDomingoTrab + res.horasFestivoTrab > 0 ? C.rojo : C.gris
-  }), vac && /*#__PURE__*/React.createElement(Mini, {
-    label: "Vacaciones del mes",
-    valor: vac.dias.length,
-    color: vac.dias.length > 0 ? C.grafito : C.gris
-  }), vac && /*#__PURE__*/React.createElement(Mini, {
-    label: "Vacaciones del año",
-    valor: vac.anio + " / " + vac.total,
-    color: vac.anio > vac.total ? C.rojo : C.grafito
-  }))), res.desfasePluses && /*#__PURE__*/React.createElement("div", {
+  }))), /*#__PURE__*/React.createElement(PanelMes, {
+    year: year,
+    mes: mes,
+    res: res,
+    exc: exc,
+    vac: vac,
+    heHoras: heHoras,
+    heManual: heManual,
+    heImporte: heImporte,
+    ingreso: ingreso,
+    proximo: proximo,
+    cuadMes: cuadMes,
+    turnos: turnos,
+    params: params
+  }), res.desfasePluses && /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: FS,
       fontSize: 11,
@@ -5135,9 +5189,13 @@ function TabMes({
     label: "Días de compensación (EX)",
     value: exc.diasExceso + " este mes · " + exc.diasExcesoAcum + " en el año",
     nota: "Los EX ya están descontados de las horas trabajadas"
-  }))))), /*#__PURE__*/React.createElement(Titulo, {
-    texto: "Contraste con el ingreso"
-  }), /*#__PURE__*/React.createElement(Card, null, /*#__PURE__*/React.createElement("div", {
+  }))))), /*#__PURE__*/React.createElement(Plegable, {
+    titulo: "Contraste con el ingreso",
+    subtitulo: ingreso > 0 ? Math.abs(ingreso - res.liquido) < 1 ? "Cuadra con lo calculado" : "Diferencia " + fmtSigned(ingreso - res.liquido, 2) + " €" : "Sin apuntar",
+    color: ingreso > 0 && Math.abs(ingreso - res.liquido) >= 1 ? C.rojo : C.gris,
+    abierto: !!abiertos.ing,
+    onToggle: () => alterna("ing")
+  }, /*#__PURE__*/React.createElement(Card, null, /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: FS,
       fontSize: 11,
@@ -5213,8 +5271,68 @@ function TabMes({
         lineHeight: 1.5
       }
     }, "Calculado ", fmtEUR(res.liquido), " · ingresado ", fmtEUR(ingreso), ".", aFavor ? " Te han pagado de menos, o hay algún concepto que la app está sumando y tú no cobras. Revisa el interruptor de turnicidad y los turnos del calendario." : " Te han pagado de más, o falta algo por meter: horas extraordinarias, turnos de fin de semana o festivos."));
-  })()));
+  })())));
 }
+
+/* ============================================================
+   PANEL DEL MES: todo lo importante de un vistazo
+   ============================================================ */
+function PanelMes({ year, mes, res, exc, vac, heHoras, heManual, heImporte, ingreso, proximo, cuadMes, turnos, params }) {
+  const h = React.createElement;
+  const nd = daysInMonth(year, mes);
+  const sigMes = MESES[mes === 12 ? 0 : mes].toLowerCase();
+  /* Tira de días */
+  const dias = [];
+  for (let d = 1; d <= nd; d++) {
+    const c = cuadMes && cuadMes[d - 1] || "D";
+    const t = turnos[c] || TURNOS_DEFAULT.D;
+    const fest = esFestivo(params.festivos, mes, d);
+    const dom = weekday(year, mes, d) === 0;
+    const libre = c === "D";
+    dias.push(h("div", { key: d, style: { display: "flex", flexDirection: "column", alignItems: "center", minWidth: 0 } }, h("div", { style: { width: "100%", height: 24, borderRadius: 3, background: libre ? fest || dom ? "#fff" : C.arena : t.color, border: (fest || dom) ? "1.5px solid " + C.rojo : libre ? "1px solid " + C.arena2 : "none", color: libre ? "#C9C2B6" : "#fff", fontFamily: FM, fontSize: nd > 30 ? 7.5 : 8, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box", overflow: "hidden" } }, libre ? fest ? "F" : "" : c), h("div", { style: { fontFamily: FM, fontSize: 7, color: C.gris, marginTop: 2 } }, d)));
+  }
+  /* Dinero */
+  const ss = (res.dContingencias || 0) + (res.dMei || 0) + (res.dDesempleo || 0) + (res.dHorasExtraCot || 0);
+  const irpf = res.dIrpf || 0;
+  const bruto = res.bruto > 0 ? res.bruto : 1;
+  const pct = v => Math.max(0, v / bruto * 100) + "%";
+  let estado = h("div", { style: { fontFamily: FS, fontSize: 11, color: C.gris, fontWeight: 600 } }, "Ingreso sin apuntar");
+  if (ingreso > 0) {
+    const dif = ingreso - res.liquido;
+    estado = Math.abs(dif) < 1 ? h("div", { style: { fontFamily: FS, fontSize: 11.5, color: C.verde, fontWeight: 700 } }, "✓ Cuadra con el banco") : h("div", { style: { fontFamily: FS, fontSize: 11.5, color: C.rojo, fontWeight: 700 } }, "Diferencia " + fmtSigned(dif, 2) + " €");
+  }
+  /* Fichas */
+  const ficha = (titulo, valor, sub, color, cero) => h("div", { style: { background: "#fff", border: "1px solid " + C.arena2, borderTop: "3px solid " + color, borderRadius: 10, padding: "7px 8px", minWidth: 0 } }, h("div", { style: { fontFamily: FS, fontSize: 9, color: C.gris, textTransform: "uppercase", letterSpacing: 0.4, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, titulo), h("div", { style: { fontFamily: FM, fontSize: 17, fontWeight: 700, marginTop: 1, color: cero ? "#9AA3AD" : color === C.terracota && titulo === "Exceso" ? C.terracota : C.grafito, whiteSpace: "nowrap" } }, valor), h("div", { style: { fontFamily: FS, fontSize: 9.5, color: C.gris, lineHeight: 1.3 } }, sub));
+  const hDF = (res.horasDomingoTrab || 0) + (res.horasFestivoTrab || 0);
+  const heOn = params.horasExtraMesSiguiente !== false;
+  const heImp = heManual ? heImporte || 0 : (heHoras || 0) * (params.horaExtraValor || 0);
+  const tieneHE = heManual ? heImp > 0 : (heHoras || 0) > 0;
+  const conCal = exc && exc.conCalendario;
+  const excMes = conCal ? exc.excesoMes : 0;
+  const fichas = h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginBottom: 10 } },
+    ficha("Horas", fmtNum(res.horasTrabajadas, 0), res.diasTrabajados + " días", C.verde, !(res.horasTrabajadas > 0)),
+    ficha("Noches", fmtNum(res.horasNocturnasTrab || 0, 0) + " h", "de 22:00 a 06:00", C.grafito, !(res.horasNocturnasTrab > 0)),
+    ficha("Dom. y fest.", fmtNum(hDF, 0) + " h", params.plusesMesSiguiente !== false ? "se cobran en " + sigMes : "se cobran este mes", C.rojo, !(hDF > 0)),
+    ficha("Vacaciones", vac ? String(vac.dias.length) : "0", vac ? vac.anio + " / " + vac.total + " en el año" : "", "#7FA39B", !(vac && vac.dias.length > 0)),
+    ficha("Horas extra", heManual ? fmtEUR0(heImp) : fmtNum(heHoras || 0, 1).replace(",0", "") + " h", tieneHE ? fmtEUR(heImp) + (heOn ? " en " + sigMes : "") : "ninguna apuntada", C.terracota, !tieneHE),
+    ficha("Exceso", conCal ? fmtSigned(excMes, 1) : "—", conCal ? fmtSigned(exc.excesoAcumCal, 1) + " h en el año" : "sin calendario", excMes > 0.05 ? C.terracota : C.verde, !conCal || Math.abs(excMes) < 0.05));
+  /* Barra de jornada */
+  let jornada = null;
+  if (conCal) {
+    const hh = res.horasTrabajadas, esp = exc.esperadaMes;
+    const max = Math.max(hh, esp) || 1;
+    const verde = Math.min(hh, esp) / max * 100;
+    const naranja = hh > esp ? (hh - esp) / max * 100 : 0;
+    const marca = esp / max * 100;
+    jornada = h(Card, { style: { background: "#fff", marginBottom: 10 } }, h("div", { style: { display: "flex", justifyContent: "space-between", fontFamily: FS, fontSize: 11.5 } }, h("b", null, "Jornada del mes"), h("span", { style: { fontFamily: FM } }, fmtNum(hh, 0) + " h de " + fmtNum(esp, 1) + " h")), h("div", { style: { position: "relative", height: 12, background: C.arena, border: "1px solid " + C.arena2, borderRadius: 6, margin: "8px 0 5px" } }, h("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: verde + "%", background: C.verde, borderRadius: naranja > 0 ? "6px 0 0 6px" : 6 } }), naranja > 0 && h("div", { style: { position: "absolute", left: verde + "%", top: 0, bottom: 0, width: naranja + "%", background: C.terracota, borderRadius: "0 6px 6px 0" } }), h("div", { style: { position: "absolute", left: "calc(" + marca + "% - 1px)", top: -4, bottom: -4, width: 2, background: C.grafito } })), h("div", { style: { display: "flex", justifyContent: "space-between", fontFamily: FS, fontSize: 10, color: C.gris } }, h("span", null, "La raya marca lo que toca este mes"), h("span", { style: { color: hh > esp ? C.terracota : C.verde, fontWeight: 600 } }, hh > esp ? "Exceso " + fmtSigned(hh - esp, 1) + " h" : "Faltan " + fmtNum(esp - hh, 1) + " h")));
+  }
+  return h("div", null,
+    h("div", { style: { display: "grid", gridTemplateColumns: "repeat(" + nd + ", 1fr)", gap: 2, marginBottom: 10 } }, dias),
+    h(Card, { style: { marginBottom: 10 } }, h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 8 } }, h("div", null, h("div", { style: { fontFamily: FS, fontSize: 10, letterSpacing: 1.2, color: C.gris, textTransform: "uppercase" } }, "Líquido estimado"), h("div", { style: { fontFamily: FM, fontSize: 24, fontWeight: 700, color: C.grafito } }, fmtEUR(res.liquido))), h("div", { style: { textAlign: "right" } }, estado, h("div", { style: { fontFamily: FS, fontSize: 10, color: C.gris } }, "bruto " + fmtEUR(res.bruto)))), h("div", { style: { display: "flex", height: 13, borderRadius: 7, overflow: "hidden", margin: "8px 0 6px" } }, h("div", { style: { width: pct(res.liquido), background: C.verde } }), h("div", { style: { width: pct(ss), background: "#9AA3AD" } }), h("div", { style: { width: pct(irpf), background: C.terracota } })), h("div", { style: { display: "flex", justifyContent: "space-between", fontFamily: FS, fontSize: 10, color: C.gris, gap: 4 } }, h("span", { style: { color: C.verde, fontWeight: 700 } }, "■ Cobras " + fmtNum(res.liquido, 2)), h("span", null, "■ S. Social " + fmtNum(ss, 2)), h("span", null, h("span", { style: { color: C.terracota } }, "■"), " IRPF " + fmtNum(irpf, 2)))),
+    fichas,
+    jornada);
+}
+
 function Mini({
   label,
   valor,
@@ -5566,6 +5684,10 @@ function App() {
   const [avisoBackup, setAvisoBackup] = useState(null);
   const [bienvenida, setBienvenida] = useState(true);
   const [avisoTurnos, setAvisoTurnos] = useState(null);
+  const [perfil, setPerfil] = useState({
+    nombre: "",
+    categoria: "Oficial 1ª"
+  });
 
   /* ---------- Carga inicial ---------- */
   useEffect(() => {
@@ -5605,6 +5727,13 @@ function App() {
       try {
         const r = await window.storage.get("liqActiva");
         if (r && r.value) setLiqActiva(JSON.parse(r.value));
+      } catch (e) {}
+      try {
+        const r = await window.storage.get("perfil");
+        if (r && r.value) setPerfil(Object.assign({
+          nombre: "",
+          categoria: "Oficial 1ª"
+        }, JSON.parse(r.value)));
       } catch (e) {}
       try {
         const r = await window.storage.get("criterioLiq");
@@ -5649,6 +5778,9 @@ function App() {
   useEffect(() => {
     if (cargado) guardar("criterioLiq", criterioLiq);
   }, [criterioLiq, cargado, guardar]);
+  useEffect(() => {
+    if (cargado) guardar("perfil", perfil);
+  }, [perfil, cargado, guardar]);
   const p = parametros[year] || parametrosBase(year);
   const cuad = cuadrante[year] || {};
   const he = horasExtra[year] || {};
@@ -5839,7 +5971,8 @@ function App() {
       pagasEnMes,
       ajustesLiq,
       liqActiva,
-      criterioLiq
+      criterioLiq,
+      perfil
     };
     const blob = new Blob([JSON.stringify(datos, null, 2)], {
       type: "application/json"
@@ -5875,6 +6008,10 @@ function App() {
         setAjustesLiq(d.ajustesLiq || {});
         setLiqActiva(d.liqActiva || {});
         if (d.criterioLiq) setCriterioLiq(d.criterioLiq);
+        if (d.perfil) setPerfil(Object.assign({
+          nombre: "",
+          categoria: "Oficial 1ª"
+        }, d.perfil));
         setAvisoBackup({
           tipo: "ok",
           texto: "Copia restaurada correctamente."
@@ -6106,7 +6243,7 @@ function App() {
       color: "#93A1AD",
       marginTop: 2
     }
-  }, "Oficial 1ª · Mantenimiento SC HUT")), /*#__PURE__*/React.createElement("select", {
+  }, (perfil.nombre ? perfil.nombre.trim() + " · " : "") + (perfil.categoria || "Oficial 1ª") + (perfil.nombre ? "" : " · Mantenimiento SC HUT"))), /*#__PURE__*/React.createElement("select", {
     value: year,
     onChange: e => cambiarAnio(Number(e.target.value)),
     style: {
@@ -6227,6 +6364,8 @@ function App() {
     criterioLiq: criterioLiq,
     setCriterioLiq: setCriterioLiq,
     onLimpiar: () => setLimpiezaAbierta(true),
+    cuadMes: cuad[mes],
+    turnos: turnos,
     vac: {
       dias: (cuad[mes] || []).map((c, i) => c === "V" ? i + 1 : 0).filter(Boolean),
       acum: anual.meses.slice(0, mes).reduce((a, x) => a + x.diasVacacion, 0),
@@ -6243,7 +6382,7 @@ function App() {
     key: year,
     year: year,
     mesInicial: mes,
-    generar: (tipo, m) => construirInforme(tipo, {
+    generar: (tipo, m) => conTrabajador(construirInforme(tipo, {
       year: year,
       m: m,
       anual: anual,
@@ -6256,7 +6395,7 @@ function App() {
       he: he,
       cuadrante: cuadrante,
       parametros: parametros
-    })
+    }), perfil)
   }), tab === "calendario" && /*#__PURE__*/React.createElement(TabCalendario, {
     year: year,
     cuadrante: cuad,
@@ -6286,7 +6425,9 @@ function App() {
     setTurnosRotativos: v => setField("turnosRotativos", v),
     setPagasProrrateadas: v => setField("pagasProrrateadas", v),
     turnos: turnos,
-    setTurnos: setTurnos
+    setTurnos: setTurnos,
+    perfil: perfil,
+    setPerfil: setPerfil
   })), /*#__PURE__*/React.createElement("div", {
     style: {
       padding: "16px 16px 26px",

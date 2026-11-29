@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.6 · noviembre 2026";
+const VERSION = "v15.7 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -1114,6 +1114,15 @@ function calcularMes(year, mes, cuadranteMes, turnos, p, horaExtraAbonada, inclu
   const impTurnicidad = p.turnosRotativos ? p.salarioBase * (p.turnicidadPct / 100) : 0;
   const impActividad = p.plusActividad;
   const impSalarioBase = p.salarioBase;
+  /* Por encima de convenio (pacto individual):
+     - complemento fijo mensual: no entra en las pagas extra ni en el valor
+       hora (decisión de Roberto, 29/11/2026);
+     - guardias: precio por guardia, cobradas a mes vencido (las de octubre
+       en la nómina de noviembre).
+     Las dos cotizan y tributan como salario ordinario. */
+  const impComplemento = p.complementoPactado > 0 ? p.complementoPactado : 0;
+  const guardiasCobradas = previo && previo.guardias > 0 ? previo.guardias : 0;
+  const impGuardias = guardiasCobradas * (p.precioGuardia > 0 ? p.precioGuardia : 0);
   /* Horas extra: con el desfase activo, las de la nómina de este mes son las
      realizadas el mes anterior. Sin él, las del propio mes. */
   const desfaseHE = p.horasExtraMesSiguiente !== false;
@@ -1140,7 +1149,7 @@ function calcularMes(year, mes, cuadranteMes, turnos, p, horaExtraAbonada, inclu
   const prorrataPagas = (2 * p.salarioBase + p.pagaSeptiembre) / 12;
   const prorrateo = !!p.pagasProrrateadas;
   const impProrrataPagas = prorrateo ? prorrataPagas : 0;
-  const brutoOrdinario = impSalarioBase + impActividad + impTurnicidad + impNocturnidad + impDomingo + impFestivo + impHorasExtra + impLiquidacionVac + impProrrataPagas;
+  const brutoOrdinario = impSalarioBase + impActividad + impComplemento + impTurnicidad + impNocturnidad + impDomingo + impFestivo + impGuardias + impHorasExtra + impLiquidacionVac + impProrrataPagas;
 
   /* Paga extraordinaria del mes. Con las pagas prorrateadas no hay pago
      único que sumar: ya va repartido en los doce meses. */
@@ -1186,6 +1195,9 @@ function calcularMes(year, mes, cuadranteMes, turnos, p, horaExtraAbonada, inclu
     impDomingo,
     impFestivo,
     impHorasExtra,
+    impComplemento,
+    impGuardias,
+    guardiasCobradas,
     desfaseHE,
     mesOrigenHE,
     impLiquidacionVac,
@@ -3447,6 +3459,8 @@ function construirInforme(tipo, ctx) {
     const r = anual.meses[m - 1];
     const deMes = r.desfasePluses ? "Horas de " + etiquetaMes(r.mesOrigen) : "";
     const dev = [["Salario base", r.impSalarioBase, "eur"], ["Plus de actividad", r.impActividad, "eur"], ["Plus de turnicidad", r.impTurnicidad, "eur"], ["Plus de nocturnidad", r.impNocturnidad, "eur", deMes], ["Plus de domingos", r.impDomingo, "eur", deMes], ["Plus de festivos", r.impFestivo, "eur", deMes]];
+    if (r.impComplemento > 0) dev.push([p.complementoNombre || "Complemento pactado", r.impComplemento, "eur", "Pacto individual"]);
+    if (r.impGuardias > 0) dev.push(["Guardias", r.impGuardias, "eur", r.guardiasCobradas + " × " + fmtEUR(p.precioGuardia) + " · hechas el mes anterior"]);
     if (r.impHorasExtra > 0) dev.push(["Horas extraordinarias", r.impHorasExtra, "eur", r.mesOrigenHE ? "Hechas en " + etiquetaMes(r.mesOrigenHE) : ""]);
     if (r.impLiquidacionVac > 0) dev.push(["Pluses variables de vacaciones", r.impLiquidacionVac, "eur", "Promedio sept-ago · Acuerdo JAL, cláusula 4"]);
     if (r.impProrrataPagas > 0) dev.push(["Prorrata de pagas extra", r.impProrrataPagas, "eur", "Un doceavo de las tres pagas"]);
@@ -3849,6 +3863,39 @@ function TabParametros({
     onChange: v => setField("horaExtraValor", v),
     suffix: "€/h",
     nota: "Art. 28 del convenio y cláusula 3 del Acuerdo."
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 12,
+      fontWeight: 700,
+      color: C.grafito,
+      margin: "14px 0 4px"
+    }
+  }, "Por encima de convenio"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 10.5,
+      color: C.gris,
+      marginBottom: 8,
+      lineHeight: 1.4
+    }
+  }, "Solo si tienes algo pactado aparte. Déjalo en 0 si no."), /*#__PURE__*/React.createElement(Campo, {
+    label: "Nombre del complemento (como sale en la nómina)",
+    tipo: "text",
+    valor: params.complementoNombre || "",
+    onChange: v => setField("complementoNombre", v)
+  }), /*#__PURE__*/React.createElement(Campo, {
+    label: "Complemento fijo mensual",
+    valor: params.complementoPactado || 0,
+    onChange: v => setField("complementoPactado", v),
+    suffix: "€/mes",
+    nota: "Mejora voluntaria, complemento personal o ad personam. Cotiza y tributa cada mes. No entra en las pagas extra ni sube el valor de la hora."
+  }), /*#__PURE__*/React.createElement(Campo, {
+    label: "Precio por guardia",
+    valor: params.precioGuardia || 0,
+    onChange: v => setField("precioGuardia", v),
+    suffix: "€",
+    nota: "Con un precio puesto aparece en Mes el apartado Guardias para apuntar cuántas haces. Se cobran a mes vencido."
   }), tabla && /*#__PURE__*/React.createElement(Boton, {
     onClick: onCargarTabla,
     secundario: true,
@@ -4798,6 +4845,8 @@ function TabMes({
   setIngreso,
   nomina,
   setNomina,
+  guardiasMes,
+  setGuardiasMes,
   setTurnosRotativos,
   setPagasProrrateadas,
   incluirPaga,
@@ -4964,6 +5013,14 @@ function TabMes({
     label: "Plus de festivos",
     value: fmtEUR(res.impFestivo),
     nota: fmtH(res.horasFestivo) + " al " + params.festivoPct + " %" + sufijoOrigen(res)
+  }), res.impComplemento > 0 && /*#__PURE__*/React.createElement(Row, {
+    label: params.complementoNombre || "Complemento pactado",
+    value: fmtEUR(res.impComplemento),
+    nota: "Pacto individual por encima de convenio"
+  }), res.impGuardias > 0 && /*#__PURE__*/React.createElement(Row, {
+    label: "Guardias",
+    value: fmtEUR(res.impGuardias),
+    nota: res.guardiasCobradas + " × " + fmtEUR(params.precioGuardia) + (res.mesOrigen ? " · hechas en " + MESES[(mes === 1 ? 12 : mes - 1) - 1].toLowerCase() : "")
   }), res.impHorasExtra > 0 && /*#__PURE__*/React.createElement(Row, {
     label: "Horas extraordinarias",
     value: fmtEUR(res.impHorasExtra),
@@ -5077,6 +5134,10 @@ function TabMes({
     label: "Horas extraordinarias",
     value: fmtEUR(proximo.impHE),
     nota: proximo.impHE > 0 ? fmtNum(proximo.heHoras, 1) + " h apuntadas este mes" : "Ninguna apuntada este mes"
+  }), params.precioGuardia > 0 && /*#__PURE__*/React.createElement(Row, {
+    label: "Guardias",
+    value: fmtEUR(proximo.impGuard),
+    nota: proximo.nGuard > 0 ? proximo.nGuard + (proximo.nGuard === 1 ? " guardia" : " guardias") + " × " + fmtEUR(params.precioGuardia) : "Ninguna apuntada este mes"
   }), /*#__PURE__*/React.createElement("div", {
     style: {
       borderTop: "1px solid " + C.arena2,
@@ -5239,7 +5300,20 @@ function TabMes({
     onClick: () => liquidacion.filas.forEach(f => f.editado && setAjusteLiq(f.clave, null)),
     secundario: true,
     ancho: true
-  }, "Volver a los valores del calendario")))), /*#__PURE__*/React.createElement(Plegable, {
+  }, "Volver a los valores del calendario")))), params.precioGuardia > 0 && /*#__PURE__*/React.createElement(Plegable, {
+    titulo: "Guardias",
+    subtitulo: guardiasMes > 0 ? guardiasMes + (guardiasMes === 1 ? " guardia · " : " guardias · ") + fmtEUR(guardiasMes * params.precioGuardia) + " en " + MESES[mes % 12].toLowerCase() : "Ninguna apuntada este mes",
+    color: C.terracota,
+    abierto: !!abiertos.gu,
+    onToggle: () => alterna("gu")
+  }, /*#__PURE__*/React.createElement(Card, null, /*#__PURE__*/React.createElement(Campo, {
+    label: "Guardias hechas en " + MESES[mes - 1].toLowerCase(),
+    valor: guardiasMes || "",
+    step: "1",
+    onChange: v => setGuardiasMes(Math.max(0, Math.round(v))),
+    suffix: "guardias",
+    nota: "A " + fmtEUR(params.precioGuardia) + " cada una. Se cobran en la nómina de " + MESES[mes % 12].toLowerCase() + ", como los pluses. El precio se cambia en Ajustes."
+  }))), /*#__PURE__*/React.createElement(Plegable, {
     titulo: "Horas extraordinarias",
     subtitulo: heManual ? "Importe a mano · " + fmtEUR(heImporte || 0) : (heHoras || 0) > 0 ? fmtNum(heHoras, 1) + " h · " + fmtEUR((heHoras || 0) * params.horaExtraValor) : "Ninguna apuntada este mes",
     color: C.terracota,
@@ -5941,6 +6015,7 @@ function App() {
     2026: {}
   });
   const [liquidosNomina, setLiquidosNomina] = useState({});
+  const [guardias, setGuardias] = useState({});
   const [ingresos, setIngresos] = useState({
     2026: {}
   });
@@ -5997,6 +6072,10 @@ function App() {
         if (r && r.value) setLiquidosNomina(JSON.parse(r.value));
       } catch (e) {}
       try {
+        const r = await window.storage.get("guardias");
+        if (r && r.value) setGuardias(JSON.parse(r.value));
+      } catch (e) {}
+      try {
         const r = await window.storage.get("pagasEnMes");
         if (r && r.value) setPagasEnMes(JSON.parse(r.value));
       } catch (e) {}
@@ -6050,6 +6129,9 @@ function App() {
   useEffect(() => {
     if (cargado) guardar("liquidosNomina", liquidosNomina);
   }, [liquidosNomina, cargado, guardar]);
+  useEffect(() => {
+    if (cargado) guardar("guardias", guardias);
+  }, [guardias, cargado, guardar]);
   useEffect(() => {
     if (cargado) guardar("pagasEnMes", pagasEnMes);
   }, [pagasEnMes, cargado, guardar]);
@@ -6168,6 +6250,11 @@ function App() {
       [m]: v
     })
   }));
+  const setGuardiasMes = (m, v) => setGuardias(prev => Object.assign({}, prev, {
+    [year]: Object.assign({}, prev[year] || {}, {
+      [m]: v
+    })
+  }));
   const setNomina = (m, v) => setLiquidosNomina(prev => Object.assign({}, prev, {
     [year]: Object.assign({}, prev[year] || {}, {
       [m]: v
@@ -6192,6 +6279,13 @@ function App() {
         });
       });
       setIngresos(prev => {
+        const anio = Object.assign({}, prev[year] || {});
+        delete anio[mes];
+        return Object.assign({}, prev, {
+          [year]: anio
+        });
+      });
+      setGuardias(prev => {
         const anio = Object.assign({}, prev[year] || {});
         delete anio[mes];
         return Object.assign({}, prev, {
@@ -6266,6 +6360,7 @@ function App() {
       horasExtra,
       ingresos,
       liquidosNomina,
+      guardias,
       pagasEnMes,
       ajustesLiq,
       liqActiva,
@@ -6303,6 +6398,7 @@ function App() {
         setHorasExtra(d.horasExtra || {});
         setIngresos(d.ingresos || {});
         setLiquidosNomina(d.liquidosNomina || {});
+        setGuardias(d.guardias || {});
         setPagasEnMes(d.pagasEnMes || {});
         setAjustesLiq(d.ajustesLiq || {});
         setLiqActiva(d.liqActiva || {});
@@ -6348,9 +6444,10 @@ function App() {
       mes: pm,
       ultimoCodigo: codigoUltimoDia(cuadrante, py, pm, py),
       horas: cm ? horasDelMes(py, pm, cm, turnos, par.festivos, codigoUltimoDia(cuadrante, ppy, ppm, ppy)) : null,
-      heImporte: importeHE((horasExtra[py] || {})[pm], par.horaExtraValor)
+      heImporte: importeHE((horasExtra[py] || {})[pm], par.horaExtraValor),
+      guardias: (guardias[py] || {})[pm] || 0
     };
-  }, [cuadrante, parametros, turnos, horasExtra]);
+  }, [cuadrante, parametros, turnos, horasExtra, guardias]);
   const liquidacion = useMemo(() => calcularLiquidacionVacaciones(year, cuadrante, turnos, parametros, parametrosBase, ajustesLiq, criterioLiq), [year, cuadrante, turnos, parametros, ajustesLiq, criterioLiq]);
   const incluirLiq = !!liqActiva[year];
   const impLiq = incluirLiq ? liquidacion.promedio : 0;
@@ -6375,7 +6472,9 @@ function App() {
     const impDom = plusesOn ? pv.impDomingo : 0;
     const impFest = plusesOn ? pv.impFestivo : 0;
     const impHE = heOn ? heImportes[mes] || 0 : 0;
-    const bruto = impNoct + impDom + impFest + impHE;
+    const nGuard = (guardias[year] || {})[mes] || 0;
+    const impGuard = nGuard * (par.precioGuardia > 0 ? par.precioGuardia : 0);
+    const bruto = impNoct + impDom + impFest + impHE + impGuard;
     /* Cotización e IRPF son lineales sobre el bruto: el neto de estos
        pluses es el bruto menos esos porcentajes. */
     const pctSS = par.contingenciasComunesPct + par.meiPct + par.desempleoFogasaFpPct;
@@ -6398,6 +6497,8 @@ function App() {
       impDom,
       impFest,
       impHE,
+      impGuard,
+      nGuard,
       heHoras: normalizaHE(he[mes]).horas,
       bruto,
       pctSS,
@@ -6407,7 +6508,7 @@ function App() {
       descIRPF,
       neto: bruto - descSS - descIRPF
     };
-  }, [year, mes, p, parametros, resMes, heImportes, he]);
+  }, [year, mes, p, parametros, resMes, heImportes, he, guardias]);
   const refer = useMemo(() => calcularExcesoReferencia(year, p), [year, p]);
   const revision = useMemo(() => revisionJornada(year, cuad, turnos, p.festivos, perfil.tipoCuadrante, anual, p.jornadaAnual), [year, cuad, turnos, p, perfil.tipoCuadrante, anual]);
   const avisos = useMemo(() => comprobarDescansos(year, cuad, turnos), [year, cuad, turnos]);
@@ -6654,6 +6755,8 @@ function App() {
     setIngreso: setIngreso,
     nomina: nom[mes],
     setNomina: setNomina,
+    guardiasMes: (guardias[year] || {})[mes] || 0,
+    setGuardiasMes: v => setGuardiasMes(mes, v),
     setTurnosRotativos: v => setField("turnosRotativos", v),
     setPagasProrrateadas: v => setField("pagasProrrateadas", v),
     incluirPaga: !!pagasAnio[mes],

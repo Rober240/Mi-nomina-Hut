@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.3 · noviembre 2026";
+const VERSION = "v15.4 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -460,10 +460,27 @@ const TURNOS_DEFAULT = {
     inicio: null,
     horas: 0,
     color: "#A88C4A",
-    esExceso: true
+    esExceso: true,
+    horasExceso: 8
+  },
+  /* Medio día de exceso: se trabajan 4 h y se descansan las otras 4. Sirve
+     para compensar un resto de exceso que no llega a una jornada entera.
+     La hora de entrada es orientativa: el trabajador la ajusta en Turnos. */
+  EX4: {
+    nombre: "Medio exceso (4 h)",
+    inicio: "07:00",
+    horas: 4,
+    color: "#C9AE6E",
+    esExceso: true,
+    horasExceso: 4
   }
 };
-const ORDEN_TURNOS = ["M", "T", "N", "MT", "TN", "D", "V", "EX"];
+const ORDEN_TURNOS = ["M", "T", "N", "MT", "TN", "D", "V", "EX", "EX4"];
+
+/* Días en formato corto: 4 → "4", 4,5 → "4,5". */
+function fmtDias(n) {
+  return Math.abs(n - Math.round(n)) < 0.001 ? String(Math.round(n)) : fmtNum(n, 1);
+}
 
 /* Turnos guardados en el móvil: se comprueba que cada uno tenga una duración
    válida. Si un turno de trabajo (con hora de inicio) llega sin duración, con
@@ -1011,14 +1028,20 @@ function horasDelMes(year, mes, cuadranteMes, turnos, festivos, codigoPrevio) {
   }
   let diasTrabajados = 0,
     diasVacacion = 0,
-    diasExceso = 0;
+    diasExceso = 0,
+    horasExcesoDisfr = 0;
   for (let d = 1; d <= nd; d++) {
     const cod = cuadranteMes && cuadranteMes[d - 1] || "D";
     const t = turnos[cod] || TURNOS_DEFAULT.D;
     const wd = weekday(year, mes, d);
     const fest = esFestivo(festivos, mes, d);
     if (t.esVacacion) diasVacacion++;
-    if (t.esExceso) diasExceso++;
+    if (t.esExceso) {
+      /* Un EX entero libra una jornada (8 h); el medio exceso, 4 h. */
+      const hx = t.horasExceso > 0 ? t.horasExceso : 8;
+      horasExcesoDisfr += hx;
+      diasExceso += hx / 8;
+    }
     if (t.horas > 0) {
       diasTrabajados++;
       horasTrabajadas += t.horas;
@@ -1039,7 +1062,8 @@ function horasDelMes(year, mes, cuadranteMes, turnos, festivos, codigoPrevio) {
     horasFestivo,
     diasTrabajados,
     diasVacacion,
-    diasExceso
+    diasExceso,
+    horasExcesoDisfr
   };
 }
 
@@ -1060,6 +1084,7 @@ function calcularMes(year, mes, cuadranteMes, turnos, p, horaExtraAbonada, inclu
   const diasTrabajados = act.diasTrabajados;
   const diasVacacion = act.diasVacacion;
   const diasExceso = act.diasExceso;
+  const horasExcesoDisfr = act.horasExcesoDisfr;
 
   /* Nocturnidad, domingos y festivos se abonan de un mes para otro: los que
      figuran en el recibo de este mes son los trabajados el mes anterior.
@@ -1150,6 +1175,7 @@ function calcularMes(year, mes, cuadranteMes, turnos, p, horaExtraAbonada, inclu
     diasTrabajados,
     diasVacacion,
     diasExceso,
+    horasExcesoDisfr,
     impSalarioBase,
     impActividad,
     impTurnicidad,
@@ -1182,6 +1208,54 @@ function calcularMes(year, mes, cuadranteMes, turnos, p, horaExtraAbonada, inclu
     valorHora
   };
 }
+/* Revisión del calendario frente a la jornada anual.
+   - Cuadrante de lunes a viernes: avisa de los días laborables (L-V que no
+     son festivo) que están sin turno, ni V ni EX, en los meses ya rellenados.
+     Un día así suele ser un olvido y hace que el exceso salga mal.
+   - Cuadrante rotativo: los días libres caen en cualquier día, así que no se
+     puede saber qué día falta. Solo se avisa si, con el año entero relleno,
+     las horas no llegan a la jornada anual.
+   En los dos casos, un mes sin rellenar deja el exceso como provisional. */
+function revisionJornada(year, cuadrante, turnos, festivos, tipoCuadrante, anual, jornadaAnual) {
+  const sinMarcar = [];
+  const mesesSinCal = [];
+  const lv = tipoCuadrante !== "rotativo";
+  for (let m = 1; m <= 12; m++) {
+    const cm = cuadrante && cuadrante[m];
+    const conCal = !!(cm && cm.some(c => c && c !== "D"));
+    if (!conCal) {
+      mesesSinCal.push(m);
+      continue;
+    }
+    if (!lv) continue;
+    const nd = daysInMonth(year, m);
+    for (let d = 1; d <= nd; d++) {
+      const wd = weekday(year, m, d);
+      if (wd === 0 || wd === 6 || esFestivo(festivos, m, d)) continue;
+      const cod = cm[d - 1];
+      const t = cod && turnos[cod];
+      if (!cod || cod === "D" || !t) sinMarcar.push({ m: m, d: d });
+    }
+  }
+  const completo = mesesSinCal.length === 0 && sinMarcar.length === 0;
+  const debajo = completo && anual.hTrab < jornadaAnual - 0.005;
+  return {
+    lv: lv,
+    sinMarcar: sinMarcar,
+    mesesSinCal: mesesSinCal,
+    completo: completo,
+    debajo: debajo,
+    faltan: debajo ? jornadaAnual - anual.hTrab : 0
+  };
+}
+function textoSinMarcar(lista) {
+  const max = 6;
+  const t = lista.slice(0, max).map(x => x.d + " " + MESES_CORTO[x.m - 1].toLowerCase()).join(", ");
+  return t + (lista.length > max ? " y " + (lista.length - max) + " más" : "");
+}
+function textoMeses(lista) {
+  return lista.map(m => MESES_CORTO[m - 1].toLowerCase()).join(", ");
+}
 function calcularAnual(year, cuadrante, turnos, p, horasExtra, pagasEnMes, liquidacionAgosto, previoDe) {
   const meses = [];
   const bisiesto = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
@@ -1192,6 +1266,7 @@ function calcularAnual(year, cuadrante, turnos, p, horasExtra, pagasEnMes, liqui
     hFest = 0,
     dVac = 0,
     dExc = 0,
+    hExcDisfr = 0,
     dTrab = 0;
   let sumBruto = 0,
     sumLiquido = 0,
@@ -1214,6 +1289,7 @@ function calcularAnual(year, cuadrante, turnos, p, horasExtra, pagasEnMes, liqui
     hFest += r.horasFestivo;
     dVac += r.diasVacacion;
     dExc += r.diasExceso;
+    hExcDisfr += r.horasExcesoDisfr;
     dTrab += r.diasTrabajados;
     sumBruto += r.bruto;
     sumLiquido += r.liquido;
@@ -1274,6 +1350,10 @@ function calcularAnual(year, cuadrante, turnos, p, horasExtra, pagasEnMes, liqui
     hFest,
     dVac,
     dExc,
+    hExcDisfr,
+    /* Exceso generado = el que habría sin los días EX; disfrutado = horas
+       libradas con EX; pendiente = lo que queda (el exceso neto). */
+    excesoGenerado: exceso + hExcDisfr,
     dTrab,
     exceso,
     excesoJornadas,
@@ -3382,7 +3462,7 @@ function construirInforme(tipo, ctx) {
     const meses = anual.meses.map((x, i) => [MESES_CORTO[i], x.diasTrabajados, x.horasTrabajadas, x.horasNocturnas, x.horasDomingo + x.horasFestivo, x.impHorasExtra, x.bruto, x.liquido]);
     const exc = anual.meses.map((x, i) => {
       const jorn = anual.mediaHorasDia > 0 ? x.excesoAcumCal / anual.mediaHorasDia : 0;
-      return x.conCalendario ? [MESES_CORTO[i], x.horasTrabajadas, x.esperadaMes, x.excesoMes, x.excesoAcumCal, jorn, x.diasExceso + "/" + x.diasExcesoAcum] : [MESES_CORTO[i], "sin calendario", null, null, null, null, null];
+      return x.conCalendario ? [MESES_CORTO[i], x.horasTrabajadas, x.esperadaMes, x.excesoMes, x.excesoAcumCal, jorn, fmtDias(x.diasExceso) + "/" + fmtDias(x.diasExcesoAcum)] : [MESES_CORTO[i], "sin calendario", null, null, null, null, null];
     });
     const pagas = [["Paga de julio", anual.pagaJulio, "eur", "Solo salario base · art. 34.b"], ["Paga de diciembre", anual.pagaDiciembre, "eur", "Solo salario base · art. 34.b"], ["Paga de septiembre", anual.pagaSeptiembre, "eur", "Art. 34.c"]];
     if (anual.pagasYaEnMeses > 0) pagas.push(["Ya contadas en su mes", anual.pagasYaEnMeses, "eur", "No se vuelven a sumar"]);
@@ -3468,8 +3548,20 @@ function construirInforme(tipo, ctx) {
     kv.push(["Turnos de trabajo en el año", nTrab, "n0", "", true]);
     const jor = p.jornadaAnual;
     const dif = tH - jor;
-    const jorKv = [["Horas trabajadas en el año", tH, "h", "Solo turnos del calendario, sin horas extra"], ["Jornada anual del convenio", jor, "h", "Art. 22 del convenio"], [dif > 0.005 ? "Te pasas de la jornada" : dif < -0.005 ? "Te faltan para la jornada" : "Justo en la jornada", Math.abs(dif), "h", dif > 0.005 ? "Exceso a compensar con descanso: " + fmtNum(anual.mediaHorasDia > 0 ? dif / anual.mediaHorasDia : 0, 1) + " jornadas" : "", true]];
-    return { titulo: "Turnos del año " + year, archivo: "Turnos_" + year, secciones: [{ titulo: "Horas frente a la jornada anual", kv: jorKv }, { titulo: "Turnos del año", kv }, { titulo: "Mes a mes", cab: ["Mes"].concat(cods, ["Horas", "Acum."]), fmts: ["t"].concat(cods.map(() => "n0"), ["n0", "n0"]), filas, total: ["Total"].concat(cods.map(c => tot[c]), [tH, " "]), nota: "Según el calendario de Turnos. Acum. = horas acumuladas desde enero, para compararlas con las " + fmtNum(jor, 0) + " h del año. V = vacaciones, EX = días de compensación de exceso. Los días libres no se cuentan." }] };
+    const hx = anual.hExcDisfr || 0;
+    const rev = ctx.revision;
+    const provis = rev && !rev.completo ? " · provisional hasta completar el calendario" : "";
+    const jorKv = [["Horas trabajadas en el año", tH, "h", "Solo turnos del calendario, sin horas extra"], ["Jornada anual del convenio", jor, "h", "Art. 22 del convenio"]];
+    if (hx > 0) {
+      jorKv.push(["Exceso generado", dif + hx, "h", "Lo que pasarías de la jornada sin los días EX"]);
+      jorKv.push(["Disfrutado en días EX", hx, "h", fmtDias(anual.dExc) + " días de compensación"]);
+    }
+    jorKv.push([dif > 0.005 ? hx > 0 ? "Pendiente de disfrutar" : "Te pasas de la jornada" : dif < -0.005 ? "Por debajo de la jornada" : "Justo en la jornada", Math.abs(dif), "h", (dif > 0.005 ? "Exceso a compensar con descanso: " + fmtNum(anual.mediaHorasDia > 0 ? dif / anual.mediaHorasDia : 0, 1) + " jornadas" : "") + provis, true]);
+    const revKv = [];
+    if (rev && rev.sinMarcar.length) revKv.push(["Laborables sin marcar", rev.sinMarcar.length, "n0", textoSinMarcar(rev.sinMarcar)]);
+    if (rev && rev.mesesSinCal.length) revKv.push(["Meses sin rellenar", textoMeses(rev.mesesSinCal), "t", "El exceso es provisional"]);
+    if (rev && rev.debajo) revKv.push(["Por debajo de la jornada", rev.faltan, "h", "Revisa si falta algún turno. Si es por baja, permiso o reducción de jornada, es normal."]);
+    return { titulo: "Turnos del año " + year, archivo: "Turnos_" + year, secciones: [{ titulo: "Horas frente a la jornada anual", kv: jorKv }].concat(revKv.length ? [{ titulo: "Revisión del calendario", kv: revKv }] : []).concat([{ titulo: "Turnos del año", kv }, { titulo: "Mes a mes", cab: ["Mes"].concat(cods, ["Horas", "Acum."]), fmts: ["t"].concat(cods.map(() => "n0"), ["n0", "n0"]), filas, total: ["Total"].concat(cods.map(c => tot[c]), [tH, " "]), nota: "Según el calendario de Turnos. Acum. = horas acumuladas desde enero, para compararlas con las " + fmtNum(jor, 0) + " h del año. V = vacaciones, EX = días de compensación de exceso, EX4 = medio exceso (4 h trabajadas y 4 libradas). Los días libres no se cuentan." }]) };
   }
   if (tipo === "dosanios") {
     const ya = year - 1;
@@ -3642,7 +3734,48 @@ function TabParametros({
       marginTop: 6,
       lineHeight: 1.4
     }
-  }, "Sale en la cabecera y en los informes. Se guarda solo en este móvil.")), /*#__PURE__*/React.createElement("div", {
+  }, "Sale en la cabecera y en los informes. Se guarda solo en este móvil."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 10.5,
+      color: C.gris,
+      marginTop: 10,
+      marginBottom: 4
+    }
+  }, "Tu cuadrante"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 6
+    }
+  }, [["lv", "De lunes a viernes"], ["rotativo", "Rotativo (incluye findes)"]].map(o => {
+    const act = (perfil.tipoCuadrante || "lv") === o[0];
+    return /*#__PURE__*/React.createElement("button", {
+      key: o[0],
+      onClick: () => setPerfil(Object.assign({}, perfil, {
+        tipoCuadrante: o[0]
+      })),
+      style: {
+        flex: 1,
+        padding: "8px 6px",
+        borderRadius: 8,
+        border: "1px solid " + (act ? C.verde : C.arena2),
+        background: act ? "#EDF4F3" : "#fff",
+        color: act ? C.verde : C.grafito,
+        fontFamily: FS,
+        fontSize: 12.5,
+        fontWeight: act ? 700 : 400,
+        cursor: "pointer"
+      }
+    }, o[1]);
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 10.5,
+      color: C.gris,
+      marginTop: 6,
+      lineHeight: 1.4
+    }
+  }, (perfil.tipoCuadrante || "lv") === "rotativo" ? "Te avisaremos si, con el año entero rellenado, no llegas a la jornada anual." : "Te avisaremos de los días laborables que queden sin marcar, para que el exceso no salga mal.")), /*#__PURE__*/React.createElement("div", {
     style: {
       marginBottom: 10
     }
@@ -5221,7 +5354,7 @@ function TabMes({
     nota: "Media de " + fmtH(exc.mediaHorasDia) + " por día trabajado"
   }), /*#__PURE__*/React.createElement(Row, {
     label: "Días de compensación (EX)",
-    value: exc.diasExceso + " este mes · " + exc.diasExcesoAcum + " en el año",
+    value: fmtDias(exc.diasExceso) + " este mes · " + fmtDias(exc.diasExcesoAcum) + " en el año",
     nota: "Los EX ya están descontados de las horas trabajadas"
   }))))), /*#__PURE__*/React.createElement(Plegable, {
     titulo: "Contraste con el ingreso",
@@ -5392,10 +5525,36 @@ function Mini({
 /* ============================================================
    PESTAÑA · AÑO
    ============================================================ */
+/* Avisos del calendario frente a la jornada anual (ver revisionJornada). */
+function avisosJornada(rev, jornada) {
+  if (!rev) return null;
+  const out = [];
+  if (rev.sinMarcar.length) out.push( /*#__PURE__*/React.createElement(Aviso, {
+    key: "sm",
+    tipo: "error"
+  }, /*#__PURE__*/React.createElement("b", null, rev.sinMarcar.length === 1 ? "Te falta marcar 1 día laborable: " : "Te faltan por marcar " + rev.sinMarcar.length + " días laborables: "), textoSinMarcar(rev.sinMarcar), ". Ponles su turno, V o EX. Mientras tanto el exceso sale mal."));
+  if (rev.mesesSinCal.length) out.push( /*#__PURE__*/React.createElement(Aviso, {
+    key: "ms",
+    tipo: "info"
+  }, "Meses sin rellenar: ", textoMeses(rev.mesesSinCal), ". El exceso es provisional hasta tener el año completo."));
+  if (rev.debajo) out.push( /*#__PURE__*/React.createElement(Aviso, {
+    key: "db",
+    tipo: "info"
+  }, /*#__PURE__*/React.createElement("b", null, "No llegas a las " + fmtNum(jornada, 0) + " h del año (te quedas " + fmtH(rev.faltan) + " por debajo). "), "Revisa si falta algún turno. Si es por una baja, un permiso o una reducción de jornada, es normal."));
+  if (!out.length) return null;
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gap: 6,
+      margin: "4px 0 8px"
+    }
+  }, out);
+}
 function TabAnio({
   year,
   anual,
   refer,
+  revision,
   params,
   onImprimir
 }) {
@@ -5428,7 +5587,7 @@ function TabAnio({
     color: vacRestantes < 0 ? C.rojo : C.verde
   }), /*#__PURE__*/React.createElement(Mini, {
     label: "Días de compensación",
-    valor: anual.dExc,
+    valor: fmtDias(anual.dExc),
     color: C.terracota
   })), /*#__PURE__*/React.createElement(Aviso, null, "Marca los días en el calendario como ", /*#__PURE__*/React.createElement("b", null, "V"), " si son vacaciones y como ", /*#__PURE__*/React.createElement("b", null, "EX"), " si compensan exceso de jornada. Son conceptos distintos y conviene no mezclarlos.")), /*#__PURE__*/React.createElement(Titulo, {
     texto: "Exceso de jornada",
@@ -5511,11 +5670,20 @@ function TabAnio({
       borderTop: "1px solid " + C.arena2,
       margin: "6px 0"
     }
+  }), avisosJornada(revision, params.jornadaAnual), anual.hExcDisfr > 0 && /*#__PURE__*/React.createElement(Row, {
+    label: "Exceso generado",
+    value: fmtH(anual.excesoGenerado),
+    nota: "Lo que pasarías de la jornada sin los días EX"
+  }), anual.hExcDisfr > 0 && /*#__PURE__*/React.createElement(Row, {
+    label: "Disfrutado en días EX",
+    value: "− " + fmtH(anual.hExcDisfr),
+    nota: fmtDias(anual.dExc) + (anual.dExc === 1 ? " día" : " días") + " de compensación"
   }), /*#__PURE__*/React.createElement(Row, {
-    label: anual.exceso >= 0 ? "Exceso" : "Por debajo de la jornada",
+    label: anual.exceso >= 0 ? anual.hExcDisfr > 0 ? "Pendiente de disfrutar" : "Exceso" : "Por debajo de la jornada",
     value: fmtH(Math.abs(anual.exceso)),
     bold: true,
-    color: anual.exceso > 0 ? superaTope ? C.rojo : C.terracota : C.verde
+    color: anual.exceso > 0 ? superaTope ? C.rojo : C.terracota : C.verde,
+    nota: revision && !revision.completo ? "Provisional hasta completar el calendario" : undefined
   }), anual.exceso > 0 && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Row, {
     label: "En jornadas",
     value: fmtNum(anual.excesoJornadas, 1),
@@ -5720,7 +5888,8 @@ function App() {
   const [avisoTurnos, setAvisoTurnos] = useState(null);
   const [perfil, setPerfil] = useState({
     nombre: "",
-    categoria: "Oficial 1ª"
+    categoria: "Oficial 1ª",
+    tipoCuadrante: "lv"
   });
 
   /* ---------- Carga inicial ---------- */
@@ -5766,7 +5935,8 @@ function App() {
         const r = await window.storage.get("perfil");
         if (r && r.value) setPerfil(Object.assign({
           nombre: "",
-          categoria: "Oficial 1ª"
+          categoria: "Oficial 1ª",
+          tipoCuadrante: "lv"
         }, JSON.parse(r.value)));
       } catch (e) {}
       try {
@@ -6044,7 +6214,8 @@ function App() {
         if (d.criterioLiq) setCriterioLiq(d.criterioLiq);
         if (d.perfil) setPerfil(Object.assign({
           nombre: "",
-          categoria: "Oficial 1ª"
+          categoria: "Oficial 1ª",
+          tipoCuadrante: "lv"
         }, d.perfil));
         setAvisoBackup({
           tipo: "ok",
@@ -6143,6 +6314,7 @@ function App() {
     };
   }, [year, mes, p, parametros, resMes, heImportes, he]);
   const refer = useMemo(() => calcularExcesoReferencia(year, p), [year, p]);
+  const revision = useMemo(() => revisionJornada(year, cuad, turnos, p.festivos, perfil.tipoCuadrante, anual, p.jornadaAnual), [year, cuad, turnos, p, perfil.tipoCuadrante, anual]);
   const avisos = useMemo(() => comprobarDescansos(year, cuad, turnos), [year, cuad, turnos]);
 
   /* ---------- Exportar a PDF ---------- */
@@ -6410,6 +6582,7 @@ function App() {
     year: year,
     anual: anual,
     refer: refer,
+    revision: revision,
     params: p,
     onImprimir: () => setTab("informes")
   }), tab === "informes" && /*#__PURE__*/React.createElement(TabInformes, {
@@ -6428,7 +6601,8 @@ function App() {
       turnos: turnos,
       he: he,
       cuadrante: cuadrante,
-      parametros: parametros
+      parametros: parametros,
+      revision: revision
     }), perfil)
   }), tab === "calendario" && /*#__PURE__*/React.createElement(TabCalendario, {
     year: year,

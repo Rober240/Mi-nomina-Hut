@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.8 · noviembre 2026";
+const VERSION = "v15.9 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -2669,6 +2669,8 @@ function VistaHUT({
 function Bienvenida({
   onCerrar
 }) {
+  /* En pantallas bajas se reduce un poco para que no tape el dibujo. */
+  const grande = typeof window === "undefined" || window.innerHeight >= 720;
   return /*#__PURE__*/React.createElement("div", {
     style: {
       position: "fixed",
@@ -2692,61 +2694,61 @@ function Bienvenida({
       alignItems: "center"
     }
   }, /*#__PURE__*/React.createElement(Emblema, {
-    size: 76,
+    size: grande ? 132 : 104,
     color: "#fff"
   }), /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: FS,
-      fontSize: 22,
+      fontSize: grande ? 34 : 28,
       fontWeight: 700,
       color: "#fff",
-      marginTop: 20,
+      marginTop: 26,
       letterSpacing: 0.3
     }
   }, "Mi Nómina · Turnos"), /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: FS,
-      fontSize: 11,
+      fontSize: grande ? 14.5 : 13,
       color: "#93A1AD",
-      marginTop: 5,
+      marginTop: 8,
       letterSpacing: 1.4,
       textTransform: "uppercase"
     }
   }, "Mantenimiento SC HUT"), /*#__PURE__*/React.createElement("div", {
     style: {
-      width: 40,
-      height: 2,
+      width: 56,
+      height: 3,
       background: C.terracota,
       borderRadius: 1,
-      margin: "22px 0"
+      margin: grande ? "30px 0" : "22px 0"
     }
   }), /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: FS,
-      fontSize: 10.5,
+      fontSize: grande ? 13.5 : 12,
       color: "#93A1AD",
       letterSpacing: 0.8,
       textTransform: "uppercase",
-      marginBottom: 9
+      marginBottom: 12
     }
   }, "Delegados de Personal"), /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: FS,
-      fontSize: 13.5,
+      fontSize: grande ? 19 : 16.5,
       color: "#E3D9CB",
-      lineHeight: 1.75
+      lineHeight: 1.7
     }
   }, "Roberto P. R.", /*#__PURE__*/React.createElement("br", null), "Pedro B. S.", /*#__PURE__*/React.createElement("br", null), "Juan Carlos P. M."), /*#__PURE__*/React.createElement("button", {
     onClick: onCerrar,
     style: {
-      marginTop: 32,
+      marginTop: grande ? 40 : 30,
       background: C.terracota,
       color: "#fff",
       border: "none",
       borderRadius: 10,
-      padding: "14px 44px",
+      padding: "17px 58px",
       fontFamily: FS,
-      fontSize: 15,
+      fontSize: 18,
       fontWeight: 600,
       cursor: "pointer",
       display: "flex",
@@ -2755,13 +2757,13 @@ function Bienvenida({
       boxShadow: "0 3px 12px #00000040"
     }
   }, "Acceder ", /*#__PURE__*/React.createElement(IcRight, {
-    size: 17
+    size: 20
   })), /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: FM,
-      fontSize: 9.5,
+      fontSize: 11.5,
       color: "#6B7A88",
-      marginTop: 18
+      marginTop: 20
     }
   }, VERSION)), /*#__PURE__*/React.createElement("div", {
     style: {

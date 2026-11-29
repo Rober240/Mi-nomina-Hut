@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.9 · noviembre 2026";
+const VERSION = "v15.10 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -5656,7 +5656,6 @@ function PanelMes({ year, mes, res, exc, vac, heHoras, heManual, heImporte, ingr
     jornada = h(Card, { style: { background: "#fff", marginBottom: 10 } }, h("div", { style: { display: "flex", justifyContent: "space-between", fontFamily: FS, fontSize: 11.5 } }, h("b", null, "Jornada del mes"), h("span", { style: { fontFamily: FM } }, fmtNum(hh, 0) + " h de " + fmtNum(esp, 1) + " h")), h("div", { style: { position: "relative", height: 12, background: C.arena, border: "1px solid " + C.arena2, borderRadius: 6, margin: "8px 0 5px" } }, h("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: verde + "%", background: C.verde, borderRadius: naranja > 0 ? "6px 0 0 6px" : 6 } }), naranja > 0 && h("div", { style: { position: "absolute", left: verde + "%", top: 0, bottom: 0, width: naranja + "%", background: C.terracota, borderRadius: "0 6px 6px 0" } }), h("div", { style: { position: "absolute", left: "calc(" + marca + "% - 1px)", top: -4, bottom: -4, width: 2, background: C.grafito } })), h("div", { style: { display: "flex", justifyContent: "space-between", fontFamily: FS, fontSize: 10, color: C.gris } }, h("span", null, "La raya marca lo que toca este mes"), h("span", { style: { color: hh > esp ? C.terracota : C.verde, fontWeight: 600 } }, hh > esp ? "Exceso " + fmtSigned(hh - esp, 1) + " h" : "Faltan " + fmtNum(esp - hh, 1) + " h")));
   }
   return h("div", null,
-    h("div", { style: { display: "grid", gridTemplateColumns: "repeat(" + nd + ", 1fr)", gap: 2, marginBottom: 10 } }, dias),
     h(Card, { style: { marginBottom: 10 } }, h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 8 } }, h("div", null, h("div", { style: { fontFamily: FS, fontSize: 10, letterSpacing: 1.2, color: C.gris, textTransform: "uppercase" } }, "Líquido estimado"), h("div", { style: { fontFamily: FM, fontSize: 24, fontWeight: 700, color: C.grafito } }, fmtEUR(res.liquido))), h("div", { style: { textAlign: "right" } }, estado, h("div", { style: { fontFamily: FS, fontSize: 10, color: C.gris } }, "bruto " + fmtEUR(res.bruto)))), h("div", { style: { display: "flex", height: 13, borderRadius: 7, overflow: "hidden", margin: "8px 0 6px" } }, h("div", { style: { width: pct(res.liquido), background: C.verde } }), h("div", { style: { width: pct(ss), background: "#9AA3AD" } }), h("div", { style: { width: pct(irpf), background: C.terracota } })), h("div", { style: { display: "flex", justifyContent: "space-between", fontFamily: FS, fontSize: 10, color: C.gris, gap: 4 } }, h("span", { style: { color: C.verde, fontWeight: 700 } }, "■ Cobras " + fmtNum(res.liquido, 2)), h("span", null, "■ S. Social " + fmtNum(ss, 2)), h("span", null, h("span", { style: { color: C.terracota } }, "■"), " IRPF " + fmtNum(irpf, 2)))),
     fichas,
     jornada);

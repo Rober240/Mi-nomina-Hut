@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v14.7 · noviembre 2026 · prueba";
+const VERSION = "v14.8 · noviembre 2026 · prueba";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -3258,11 +3258,12 @@ function fmtCelda(v, f) {
     case "h": return fmtH(v);
     case "n0": return fmtNum(v, 0);
     case "n1": return fmtNum(v, 1);
+    case "a": return Number.isInteger(Math.round(v * 10) / 10) ? fmtNum(v, 0) : fmtNum(v, 1);
     case "s1": return fmtSigned(v, 1);
     default: return String(v);
   }
 }
-const INFORME_CSS = ".inf{font-family:Helvetica,Arial,sans-serif;color:#1F2933;font-size:12px}" + ".inf h1{font-size:17px;margin:0 0 3px}.inf h2{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:#B4552D;margin:18px 0 6px;border-bottom:1px solid #E3D9CB;padding-bottom:3px}" + ".inf .sub{color:#6B7280;font-size:11px;margin-bottom:10px}.inf .nota{color:#6B7280;font-size:10px;margin:4px 0 0;line-height:1.4}" + ".inf .tw{overflow-x:auto}.inf table{border-collapse:collapse;width:100%;font-size:11px}.inf td{padding:4px 3px;border-bottom:1px solid #F2EDE6;vertical-align:top}" + ".inf .r{text-align:right;white-space:nowrap}.inf .tot td{background:#F2EDE6;font-weight:700}.inf .n{font-size:9px;color:#6B7280}" + ".inf th{background:#1F2933;color:#fff;padding:5px 4px;font-size:10px;text-align:right;white-space:nowrap}.inf th:first-child{text-align:left}" + ".inf .pie{margin-top:22px;font-size:9px;color:#6B7280;border-top:1px solid #E3D9CB;padding-top:6px}";
+const INFORME_CSS = ".inf{font-family:Helvetica,Arial,sans-serif;color:#1F2933;font-size:12px}" + ".inf h1{font-size:17px;margin:0 0 3px}.inf h2{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:#B4552D;margin:18px 0 6px;border-bottom:1px solid #E3D9CB;padding-bottom:3px}" + ".inf .sub{color:#6B7280;font-size:11px;margin-bottom:10px}.inf .nota{color:#6B7280;font-size:10px;margin:4px 0 0;line-height:1.4}" + ".inf .tw{overflow-x:auto}.inf table{border-collapse:collapse;width:100%;font-size:11px}.inf td{padding:4px 3px;border-bottom:1px solid #F2EDE6;vertical-align:top}" + ".inf .r{text-align:right;white-space:nowrap}.inf .tot td{background:#F2EDE6;font-weight:700}.inf .n{font-size:9px;color:#6B7280}" + ".inf th{background:#1F2933;color:#fff;padding:5px 4px;font-size:10px;text-align:right;white-space:nowrap}.inf th:first-child{text-align:left}" + ".inf table.c{font-size:9px}.inf table.c td,.inf table.c th{padding:3px 1px;min-width:13px}" + ".inf .pie{margin-top:22px;font-size:9px;color:#6B7280;border-top:1px solid #E3D9CB;padding-top:6px}";
 function informeHTML(inf, conPie) {
   const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
   let h = "<h1>" + esc(inf.titulo) + "</h1><div class='sub'>Oficial de 1ª · Mantenimiento SC HUT · Convenio del Metal de Toledo</div>";
@@ -3275,8 +3276,8 @@ function informeHTML(inf, conPie) {
       });
       h += "</table>";
     } else {
-      h += "<div class='tw'><table><tr>" + s.cab.map((c, i) => "<th" + (i && s.fmts[i] === "t" ? " style='text-align:left'" : "") + ">" + esc(c) + "</th>").join("") + "</tr>";
-      const fila = (f, tot) => "<tr" + (tot ? " class='tot'" : "") + ">" + f.map((v, i) => "<td" + (i && s.fmts[i] !== "t" ? " class='r'" : "") + ">" + esc(i ? fmtCelda(v, s.fmts[i]) : v) + "</td>").join("") + "</tr>";
+      h += "<div class='tw'><table" + (s.compacta ? " class='c'" : "") + "><tr>" + s.cab.map((c, i) => "<th" + (i && s.fmts[i] === "t" ? " style='text-align:left'" : "") + ">" + esc(c) + "</th>").join("") + "</tr>";
+      const fila = (f, tot) => "<tr" + (tot ? " class='tot'" : "") + ">" + f.map((v, i) => "<td" + (i && s.fmts[i] !== "t" ? " class='r'" : "") + (s.colorCod && i && !tot && s.fmts[i] === "t" ? (s.colorCod[v] ? " style='background:" + s.colorCod[v] + ";color:#fff;text-align:center;font-weight:700'" : " style='text-align:center;color:#9AA3AD'") : "") + ">" + esc(i ? fmtCelda(v, s.fmts[i]) : v) + "</td>").join("") + "</tr>";
       s.filas.forEach(f => { h += fila(f, false); });
       if (s.total) h += fila(s.total, true);
       h += "</table></div>";
@@ -3292,7 +3293,7 @@ function informePDF(inf) {
     alert("El navegador ha bloqueado la ventana. Permite las ventanas emergentes para exportar.");
     return;
   }
-  w.document.write("<html><head><meta charset='utf-8'><title>" + inf.archivo + "</title><style>body{margin:28px}" + INFORME_CSS + "</style></head><body><div class='inf'>" + informeHTML(inf, true) + "</div></body></html>");
+  w.document.write("<html><head><meta charset='utf-8'><title>" + inf.archivo + "</title><style>body{margin:28px;-webkit-print-color-adjust:exact;print-color-adjust:exact}" + (inf.apaisado ? "@page{size:A4 landscape;margin:10mm}body{margin:0}" : "") + INFORME_CSS + "</style></head><body><div class='inf'>" + informeHTML(inf, true) + "</div></body></html>");
   w.document.close();
   setTimeout(() => {
     w.focus();
@@ -3319,6 +3320,29 @@ function informeExcel(inf) {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Informe");
   XLSX.writeFile(wb, inf.archivo + ".xlsx");
+}
+/* Sábados, domingos y festivos con horas de turno en un año natural.
+   Horas de reloj: la cola de una noche que empieza la víspera cuenta en el día. */
+function resumenFindesFestivos(y, cuadY, cuadPrev, turnos, festivos) {
+  const cod = (mm, d) => cuadY && cuadY[mm] && cuadY[mm][d - 1] || "D";
+  const tur = c => turnos[c] || TURNOS_DEFAULT.D;
+  let r = { sab: 0, hSab: 0, dom: 0, hDom: 0, fest: 0, hFest: 0, meses: 0 };
+  for (let mm = 1; mm <= 12; mm++) {
+    if (cuadY && cuadY[mm] && cuadY[mm].some(c => c && c !== "D")) r.meses++;
+    for (let d = 1; d <= daysInMonth(y, mm); d++) {
+      let prev = null;
+      if (d > 1) prev = cod(mm, d - 1);
+      else if (mm > 1) prev = cod(mm - 1, daysInMonth(y, mm - 1));
+      else prev = cuadPrev && cuadPrev[12] && cuadPrev[12][30] || null;
+      const h = horasPorDia(tur(cod(mm, d)))[0] + (prev ? horasPorDia(tur(prev))[1] : 0);
+      if (!(h > 0)) continue;
+      const w = weekday(y, mm, d);
+      if (w === 6) { r.sab++; r.hSab += h; }
+      if (w === 0) { r.dom++; r.hDom += h; }
+      if (esFestivo(festivos, mm, d)) { r.fest++; r.hFest += h; }
+    }
+  }
+  return r;
 }
 function construirInforme(tipo, ctx) {
   const { year, m, anual, refer, p, ing, liquidacion } = ctx;
@@ -3366,6 +3390,50 @@ function construirInforme(tipo, ctx) {
       return [MESES_CORTO[i], x.liquido, v, v !== null ? v - x.liquido : null];
     });
     return { titulo: "Calculado frente a ingresado · " + year, archivo: "Comparativa_banco_" + year, secciones: [{ titulo: "Líquido mes a mes", cab: ["Mes", "Calculado", "Ingresado", "Diferencia"], fmts: ["t", "eur", "eur", "eur"], filas, total: ["Meses con ingreso", sc, si, si - sc], nota: "Diferencia = ingresado − calculado. Negativa: te han ingresado menos de lo calculado. El ingreso se apunta en la pestaña Mes, apartado Contraste con el ingreso." }] };
+  }
+  if (tipo === "cuadrante") {
+    const cuad = ctx.cuad || {};
+    const turnos = ctx.turnos || TURNOS_DEFAULT;
+    const colorCod = {};
+    Object.keys(turnos).forEach(c => { if (c !== "D") colorCod[c] = turnos[c].color; });
+    const cab = ["Mes"];
+    for (let d = 1; d <= 31; d++) cab.push(String(d));
+    cab.push("Días", "Horas");
+    const fmts = cab.map((_, i) => i === 0 || i <= 31 ? "t" : "n0");
+    const filas = [];
+    let tdias = 0, th = 0;
+    for (let mm = 1; mm <= 12; mm++) {
+      const nd = daysInMonth(year, mm);
+      const f = [MESES_CORTO[mm - 1]];
+      let dias = 0, h = 0;
+      for (let d = 1; d <= 31; d++) {
+        if (d > nd) { f.push(" "); continue; }
+        const c = cuad[mm] && cuad[mm][d - 1] || "D";
+        const t = turnos[c] || TURNOS_DEFAULT.D;
+        if (t.horas > 0) { dias++; h += t.horas; }
+        f.push(c === "D" ? (esFestivo(p.festivos, mm, d) ? "F" : weekday(year, mm, d) === 0 ? "·" : " ") : c);
+      }
+      tdias += dias; th += h;
+      f.push(dias, h);
+      filas.push(f);
+    }
+    const tot = ["Total"];
+    for (let d = 1; d <= 31; d++) tot.push(" ");
+    tot.push(tdias, th);
+    const leyenda = Object.keys(turnos).filter(c => c !== "D").map(c => c + " = " + turnos[c].nombre + (turnos[c].horas > 0 ? " (" + fmtNum(turnos[c].horas, 1) + " h)" : "")).join(" · ");
+    return { titulo: "Cuadrante " + year, archivo: "Cuadrante_" + year, apaisado: true, secciones: [{ titulo: "Turnos del año", cab, fmts, filas, total: tot, colorCod, compacta: true, nota: leyenda + " · F = festivo libre · · = domingo libre." }] };
+  }
+  if (tipo === "dosanios") {
+    const ya = year - 1;
+    const cAll = ctx.cuadrante || {};
+    const parA = (ctx.parametros && ctx.parametros[ya]) || parametrosBase(ya);
+    const turnos = ctx.turnos || TURNOS_DEFAULT;
+    const A = resumenFindesFestivos(ya, cAll[ya], cAll[ya - 1], turnos, parA.festivos);
+    const B = resumenFindesFestivos(year, cAll[year], cAll[ya], turnos, p.festivos);
+    const fila = (lab, k, f) => [lab, A.meses ? A[k] : null, B.meses ? B[k] : null, (A.meses ? A[k] : 0) + (B.meses ? B[k] : 0)];
+    const filas = [fila("Sábados trabajados", "sab"), fila("Horas en sábado", "hSab"), fila("Domingos trabajados", "dom"), fila("Horas en domingo", "hDom"), fila("Festivos trabajados", "fest"), fila("Horas en festivo", "hFest"), ["Meses con calendario", A.meses, B.meses, A.meses + B.meses]];
+    const aviso = (!A.meses ? ya + " no tiene calendario en la app: sale como «—» y no suma. " : A.meses < 12 ? ya + " solo tiene " + A.meses + " meses con calendario. " : "") + (B.meses < 12 ? year + " tiene " + B.meses + " meses con calendario. " : "");
+    return { titulo: "Fines de semana y festivos · " + ya + " y " + year, archivo: "Findes_festivos_" + ya + "_" + year, secciones: [{ titulo: "Acumulado de dos años naturales", cab: ["Concepto", String(ya), String(year), "Total"], fmts: ["t", "a", "a", "a"], filas, nota: aviso + "Cuenta un día si cae dentro alguna hora de turno, también la cola de una noche que empieza la víspera. Un festivo en domingo cuenta en las dos filas. Para meter " + ya + ", cambia el año arriba y rellena su calendario en Turnos." }] };
   }
   if (tipo === "extras" || tipo === "festivos" || tipo === "findes") {
     const cuad = ctx.cuad || {};
@@ -3437,7 +3505,7 @@ function TabInformes({ year, mesInicial, generar }) {
   const [vista, setVista] = useState(false);
   const inf = vista ? generar(tipo, m) : null;
   const cambia = f => v => { f(v); setVista(false); };
-  const opciones = [["mes", "Nómina de un mes"], ["anio", "Resumen del año"], ["banco", "Calculado frente a ingresado"], ["extras", "Horas extra del año"], ["festivos", "Festivos trabajados"], ["findes", "Fines de semana trabajados"], ["vacaciones", "Pluses de vacaciones (agosto)"]];
+  const opciones = [["mes", "Nómina de un mes"], ["anio", "Resumen del año"], ["banco", "Calculado frente a ingresado"], ["extras", "Horas extra del año"], ["festivos", "Festivos trabajados"], ["findes", "Fines de semana trabajados"], ["dosanios", "Findes y festivos de dos años"], ["cuadrante", "Cuadrante del año"], ["vacaciones", "Pluses de vacaciones (agosto)"]];
   return React.createElement("div", null, React.createElement(Titulo, { texto: "Informes · " + year, color: C.grafito }), React.createElement("div", { style: { fontFamily: FS, fontSize: 11, color: C.gris, marginBottom: 10, lineHeight: 1.45 } }, "Elige el informe y cómo quieres verlo. El año es el que tengas seleccionado arriba."), React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginBottom: 10 } }, opciones.map(o => React.createElement("button", { key: o[0], onClick: () => cambia(setTipo)(o[0]), style: { padding: "10px 8px", borderRadius: 9, border: tipo === o[0] ? "2px solid " + C.grafito : "1px solid " + C.arena2, background: tipo === o[0] ? C.grafito : "#fff", color: tipo === o[0] ? "#fff" : C.grafito, fontFamily: FS, fontSize: 12, fontWeight: 600, lineHeight: 1.25, textAlign: "left", cursor: "pointer", minHeight: 46 } }, o[1]))), tipo === "mes" && React.createElement("select", { value: m, onChange: e => cambia(setM)(Number(e.target.value)), style: Object.assign({}, selMes, { marginBottom: 8 }) }, MESES.map((n, i) => React.createElement("option", { key: i, value: i + 1 }, n + " " + year))), React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginBottom: 12 } }, React.createElement(Boton, { secundario: !vista, color: C.grafito, onClick: () => setVista(!vista) }, vista ? "Ocultar" : "En pantalla"), React.createElement(Boton, { secundario: true, color: C.grafito, onClick: () => informePDF(generar(tipo, m)) }, React.createElement(IcPrint, { size: 13 }), " PDF"), React.createElement(Boton, { secundario: true, color: C.verde, onClick: () => informeExcel(generar(tipo, m)) }, React.createElement(IcDownload, { size: 13 }), " Excel")), inf && React.createElement("div", { style: { border: "1px solid " + C.arena2, borderRadius: 10, padding: 12, background: "#fff" } }, React.createElement("style", null, INFORME_CSS), React.createElement("div", { className: "inf", dangerouslySetInnerHTML: { __html: informeHTML(inf, false) } })));
 }
 
@@ -6178,7 +6246,9 @@ function App() {
       liquidacion: liquidacion,
       cuad: cuad,
       turnos: turnos,
-      he: he
+      he: he,
+      cuadrante: cuadrante,
+      parametros: parametros
     })
   }), tab === "calendario" && /*#__PURE__*/React.createElement(TabCalendario, {
     year: year,

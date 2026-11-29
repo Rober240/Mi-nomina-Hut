@@ -16,6 +16,11 @@
 <meta name="apple-mobile-web-app-title" content="Mi Nómina" />
 <meta name="description" content="Calculadora de nómina y turnos para el servicio de mantenimiento del Hospital Universitario de Toledo. Convenio del Metal de Toledo." />
 <style>
+.emblema-gira{animation:emblIn 1.1s cubic-bezier(.2,.8,.2,1) both,emblGira 28s linear 1.1s infinite;will-change:transform}
+@keyframes emblIn{from{opacity:0;transform:rotate(-120deg) scale(.7)}to{opacity:1;transform:rotate(0) scale(1)}}
+@keyframes emblGira{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.emblema-gira{animation:none}}
+
   html, body { margin:0; padding:0; background:#fff; -webkit-text-size-adjust:100%; }
   #root { min-height:100vh; }
   @media print { body { background:#fff; } }
@@ -403,7 +408,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.14 · noviembre 2026";
+const VERSION = "v15.15 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -2693,10 +2698,12 @@ function Bienvenida({
       flexDirection: "column",
       alignItems: "center"
     }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "emblema-gira"
   }, /*#__PURE__*/React.createElement(Emblema, {
     size: grande ? 132 : 104,
     color: "#fff"
-  }), /*#__PURE__*/React.createElement("div", {
+  })), /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: FS,
       fontSize: grande ? 34 : 28,

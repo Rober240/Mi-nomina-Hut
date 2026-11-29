@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.12 · noviembre 2026";
+const VERSION = "v15.13 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -3487,7 +3487,7 @@ function construirInforme(tipo, ctx) {
     ded.push(["IRPF " + fmtNum(p.irpfPct, 2) + " %", r.dIrpf, "neg"]);
     ded.push(["LÍQUIDO ESTIMADO", r.liquido, "eur", "", true]);
     const secc = [{ titulo: "Jornada", kv: [["Días trabajados", r.diasTrabajados, "n0"], ["Horas trabajadas", r.horasTrabajadas, "h"], ["Horas nocturnas", r.horasNocturnasTrab, "h"], ["Horas en domingo", r.horasDomingoTrab, "h"], ["Horas en festivo", r.horasFestivoTrab, "h"]] }, { titulo: "Devengos", kv: dev }, { titulo: "Deducciones", kv: ded }];
-    if (r.conCalendario) secc.push({ titulo: "Exceso de jornada", kv: [["Horas trabajadas", r.horasTrabajadas, "h"], ["Corresponden", r.esperadaMes, "h", fmtNum(p.jornadaAnual, 0) + " h repartidas por días naturales"], ["Exceso del mes", r.excesoMes, "s1"], ["Acumulado del año", r.excesoAcumCal, "s1"]] });
+    if (r.conCalendario) secc.push({ titulo: "Exceso de jornada", kv: [["Horas trabajadas", r.horasTrabajadas, "h"], ["Corresponden", r.esperadaMes, "h", fmtNum(p.jornadaAnual, 0) + " h repartidas por días naturales"], ["Exceso del mes", r.excesoMes, "s1", "Orientativo: frente al reparto por días naturales"], ["Pendiente del año", anual.exceso, "s1", "Con el calendario del año entero, igual que en la pestaña Año"]] });
     const nomM = (ctx.nom || {})[m];
     if (ing[m] > 0 || nomM > 0) {
       const cmpI = contrasteNomina(r.liquido, nomM, ing[m]);
@@ -3509,12 +3509,12 @@ function construirInforme(tipo, ctx) {
     if (anual.pagasYaEnMeses > 0) pagas.push(["Ya contadas en su mes", anual.pagasYaEnMeses, "eur", "No se vuelven a sumar"]);
     pagas.push(["BRUTO ANUAL", anual.brutoAnual, "eur", "", true]);
     pagas.push(["LÍQUIDO ANUAL ESTIMADO", anual.liquidoAnual, "eur", "", true]);
-    const excKv = [["Exceso de referencia (L-V de " + fmtNum(refer.horasDia, 0) + " h)", fmtH(refer.excesoHoras) + " · " + fmtNum(refer.excesoDias, 1) + " jorn.", "t", refer.laborablesNetos + " laborables netos − " + p.diasVacaciones + " vacaciones = " + refer.diasEfectivos + " días"], ["Exceso según el calendario real", fmtH(anual.exceso) + " · " + fmtNum(anual.excesoJornadas, 1) + " jorn.", "t", fmtH(anual.hTrab) + " trabajadas frente a " + fmtH(p.jornadaAnual)]];
+    const excKv = [["Exceso de referencia antes de los días de exceso (L-V de " + fmtNum(refer.horasDia, 0) + " h)", fmtH(refer.excesoHoras) + " · " + fmtNum(refer.excesoDias, 1) + " jorn.", "t", refer.laborablesNetos + " laborables netos − " + p.diasVacaciones + " vacaciones = " + refer.diasEfectivos + " días"], ["Pendiente de disfrutar (calendario real)", fmtH(anual.exceso) + " · " + fmtNum(anual.excesoJornadas, 1) + " jorn.", "t", fmtH(anual.hTrab) + " trabajadas frente a " + fmtH(p.jornadaAnual) + (anual.hExcDisfr > 0 ? ", ya descontados " + fmtDias(anual.dExc) + " días de exceso" : "")]];
     excKv.push(["Horas extra", "no cuentan", "t", "Solo suman los turnos del calendario. Las horas extra pagadas en nómina van aparte."]);
     return {
       titulo: "Resumen anual " + year,
       archivo: "Resumen_" + year,
-      secciones: [{ titulo: "Los doce meses", cab: ["Mes", "Días", "Horas", "Noct.", "D/F", "H. extra", "Bruto", "Líquido"], fmts: ["t", "n0", "n0", "n0", "n0", "eur0", "eur0", "eur0"], filas: meses, total: ["Total", anual.dTrab, anual.hTrab, anual.hNoct, anual.hDom + anual.hFest, anual.sumHE, anual.sumBruto, anual.sumLiquido], nota: "Noct. y D/F son las horas que se cobran ese mes (trabajadas el mes anterior)." }, { titulo: "Exceso de jornada, mes a mes", cab: ["Mes", "Horas", "Tocan", "Exceso", "Acum.", "Jorn.", "EX"], fmts: ["t", "n0", "n0", "s1", "s1", "s1", "t"], filas: exc, nota: "Jornada de " + fmtNum(p.jornadaAnual, 0) + " h repartida por días naturales. Solo cuentan los meses con calendario. Jorn. = acumulado en jornadas. EX = días de exceso del mes / del año." }, { titulo: "Exceso de jornada", kv: excKv }, { titulo: "Vacaciones", kv: [["Días del año", p.diasVacaciones, "n0"], ["Disfrutados", anual.dVac, "n0"], ["Pendientes", p.diasVacaciones - anual.dVac, "n0"], ["Días de exceso disfrutados (EX)", fmtDias(anual.dExc), "t"]] }, { titulo: "Pagas extraordinarias y total", kv: pagas }]
+      secciones: [{ titulo: "Los doce meses", cab: ["Mes", "Días", "Horas", "Noct.", "D/F", "H. extra", "Bruto", "Líquido"], fmts: ["t", "n0", "n0", "n0", "n0", "eur0", "eur0", "eur0"], filas: meses, total: ["Total", anual.dTrab, anual.hTrab, anual.hNoct, anual.hDom + anual.hFest, anual.sumHE, anual.sumBruto, anual.sumLiquido], nota: "Noct. y D/F son las horas que se cobran ese mes (trabajadas el mes anterior)." }, { titulo: "Exceso de jornada, mes a mes", cab: ["Mes", "Horas", "Tocan", "Exceso", "Acum.", "Jorn.", "EX"], fmts: ["t", "n0", "n0", "s1", "s1", "s1", "t"], filas: exc, nota: "Orientativo: la jornada de " + fmtNum(p.jornadaAnual, 0) + " h repartida por días naturales, por eso el acumulado sube y baja (vacaciones, festivos) y solo cuadra en diciembre. El saldo real es el de la tabla siguiente. Solo cuentan los meses con calendario. Jorn. = acumulado en jornadas. EX = días de exceso del mes / del año." }, { titulo: "Exceso de jornada", kv: excKv }, { titulo: "Vacaciones", kv: [["Días del año", p.diasVacaciones, "n0"], ["Disfrutados", anual.dVac, "n0"], ["Pendientes", p.diasVacaciones - anual.dVac, "n0"], ["Días de exceso disfrutados (EX)", fmtDias(anual.dExc), "t"]] }, { titulo: "Pagas extraordinarias y total", kv: pagas }]
     };
   }
   if (tipo === "banco") {
@@ -3586,7 +3586,7 @@ function construirInforme(tipo, ctx) {
     const kv = cods.filter(c => tot[c] > 0).map(c => {
       const t = turnos[c] || {};
       const h = t.horas > 0 ? tot[c] * t.horas : 0;
-      const nota = (t.horas > 0 ? fmtNum(t.horas, 1).replace(",0", "") + " h cada uno · " + fmtNum(h, 0) + " h en total" : "") + (t.horas > 0 && nTrab ? " · " + fmtNum(tot[c] / nTrab * 100, 0) + " % de los turnos de trabajo" : "");
+      const nota = (t.horas > 0 ? fmtNum(t.horas, 1).replace(",0", "") + " h cada uno · " + fmtNum(h, 0) + " h en total" : "") + (t.horas > 0 && nTrab ? " · " + (tot[c] / nTrab * 100 < 0.5 ? "menos del 1" : fmtNum(tot[c] / nTrab * 100, 0)) + " % de los turnos de trabajo" : "");
       return [c + " · " + (t.nombre || c), tot[c] + (tot[c] === 1 ? " día" : " días"), "t", nota];
     });
     kv.push(["Turnos de trabajo en el año", nTrab, "n0", "", true]);
@@ -5083,22 +5083,22 @@ function TabMes({
     label: "Contingencias comunes",
     value: fmtEUR(res.dContingencias),
     neg: true,
-    nota: params.contingenciasComunesPct + " %"
+    nota: fmtNum(params.contingenciasComunesPct, 2) + " %"
   }), /*#__PURE__*/React.createElement(Row, {
     label: "Cotización MEI",
     value: fmtEUR(res.dMei),
     neg: true,
-    nota: params.meiPct + " %"
+    nota: fmtNum(params.meiPct, 2) + " %"
   }), /*#__PURE__*/React.createElement(Row, {
     label: "Desempleo y formación profesional",
     value: fmtEUR(res.dDesempleo),
     neg: true,
-    nota: params.desempleoFogasaFpPct + " % (1,55 + 0,10). El FOGASA lo paga solo la empresa"
+    nota: fmtNum(params.desempleoFogasaFpPct, 2) + " % (1,55 + 0,10). El FOGASA lo paga solo la empresa"
   }), res.dHorasExtraCot > 0 && /*#__PURE__*/React.createElement(Row, {
     label: "Cotización de horas extra",
     value: fmtEUR(res.dHorasExtraCot),
     neg: true,
-    nota: res.heCotPct + " % sobre " + fmtEUR(res.impHorasExtra) + " (art. 149 LGSS)"
+    nota: fmtNum(res.heCotPct, 2) + " % sobre " + fmtEUR(res.impHorasExtra) + " (art. 149 LGSS)"
   }), /*#__PURE__*/React.createElement(Row, {
     label: "Retención de IRPF",
     value: fmtEUR(res.dIrpf),
@@ -5489,17 +5489,14 @@ function TabMes({
     label: "Exceso del mes",
     value: fmtSigned(exc.excesoMes, 1) + " h",
     bold: true,
-    color: exc.excesoMes > 0 ? C.terracota : C.verde
+    color: exc.excesoMes > 0 ? C.terracota : C.verde,
+    nota: "Orientativo: frente a la parte de la jornada que toca al mes"
   }), /*#__PURE__*/React.createElement(Row, {
     label: "Pendiente del año",
     value: fmtSigned(exc.pendienteAnio || 0, 1) + " h",
     bold: true,
     color: (exc.pendienteAnio || 0) > 0.05 ? C.terracota : C.verde,
     nota: "Con el calendario del año entero, igual que en la pestaña Año" + (exc.anioCompleto ? "" : ". Provisional: falta rellenar el calendario")
-  }), /*#__PURE__*/React.createElement(Row, {
-    label: "Acumulado hasta este mes",
-    value: fmtSigned(exc.excesoAcumCal, 1) + " h",
-    nota: "Orientativo: las 1756 h repartidas por días naturales. Sube y baja durante el año y solo cuadra al cerrar diciembre"
   }), /*#__PURE__*/React.createElement(Row, {
     label: "Pendiente en jornadas",
     value: fmtSigned(exc.mediaHorasDia > 0 ? (exc.pendienteAnio || 0) / exc.mediaHorasDia : 0, 1),
@@ -5508,6 +5505,10 @@ function TabMes({
     label: "Días de exceso (EX)",
     value: fmtDias(exc.diasExceso),
     nota: fmtDias(exc.diasExcesoAcum) + " en el año. Ya están descontados de las horas trabajadas"
+  }), /*#__PURE__*/React.createElement(Row, {
+    label: "Acumulado hasta este mes",
+    value: fmtSigned(exc.excesoAcumCal, 1) + " h",
+    nota: "Orientativo: las 1756 h repartidas por días naturales. Sube y baja durante el año y solo cuadra al cerrar diciembre"
   }))))), /*#__PURE__*/React.createElement(Plegable, {
     titulo: "Contraste con la nómina y el banco",
     subtitulo: cmp.resumen,
@@ -5655,7 +5656,7 @@ function PanelMes({ year, mes, res, exc, vac, heHoras, heManual, heImporte, ingr
     ficha("Dom. y fest.", fmtNum(hDF, 0) + " h", params.plusesMesSiguiente !== false ? "se cobran en " + sigMes : "se cobran este mes", C.rojo, !(hDF > 0)),
     ficha("Vacaciones", vac ? String(vac.dias.length) : "0", vac ? vac.anio + " / " + vac.total + " en el año" : "", "#7FA39B", !(vac && vac.dias.length > 0)),
     ficha("Horas extra", heManual ? fmtEUR0(heImp) : fmtNum(heHoras || 0, 1).replace(",0", "") + " h", tieneHE ? fmtEUR(heImp) + (heOn ? " en " + sigMes : "") : "ninguna apuntada", C.terracota, !tieneHE),
-    ficha("Exceso del mes", conCal ? fmtSigned(excMes, 1) : "—", conCal ? textoPendienteAnio(exc) : "sin calendario", excMes > 0.05 ? C.terracota : C.verde, !conCal || Math.abs(excMes) < 0.05));
+    ficha("Exceso del mes (días)", conCal ? fmtSigned(exc.mediaHorasDia > 0 ? excMes / exc.mediaHorasDia : 0, 1) : "—", conCal ? textoPendienteAnio(exc) : "sin calendario", excMes > 0.05 ? C.terracota : C.verde, !conCal || Math.abs(excMes) < 0.05));
   /* Barra de jornada */
   let jornada = null;
   if (conCal) {
@@ -5664,7 +5665,7 @@ function PanelMes({ year, mes, res, exc, vac, heHoras, heManual, heImporte, ingr
     const verde = Math.min(hh, esp) / max * 100;
     const naranja = hh > esp ? (hh - esp) / max * 100 : 0;
     const marca = esp / max * 100;
-    jornada = h(Card, { style: { background: "#fff", marginBottom: 10 } }, h("div", { style: { display: "flex", justifyContent: "space-between", fontFamily: FS, fontSize: 11.5 } }, h("b", null, "Jornada del mes"), h("span", { style: { fontFamily: FM } }, fmtNum(hh, 0) + " h de " + fmtNum(esp, 1) + " h")), h("div", { style: { position: "relative", height: 12, background: C.arena, border: "1px solid " + C.arena2, borderRadius: 6, margin: "8px 0 5px" } }, h("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: verde + "%", background: C.verde, borderRadius: naranja > 0 ? "6px 0 0 6px" : 6 } }), naranja > 0 && h("div", { style: { position: "absolute", left: verde + "%", top: 0, bottom: 0, width: naranja + "%", background: C.terracota, borderRadius: "0 6px 6px 0" } }), h("div", { style: { position: "absolute", left: "calc(" + marca + "% - 1px)", top: -4, bottom: -4, width: 2, background: C.grafito } })), h("div", { style: { display: "flex", justifyContent: "space-between", fontFamily: FS, fontSize: 10, color: C.gris } }, h("span", null, "La raya marca lo que toca este mes"), h("span", { style: { color: hh > esp ? C.terracota : C.verde, fontWeight: 600 } }, hh > esp ? "Exceso " + fmtSigned(hh - esp, 1) + " h" : "Faltan " + fmtNum(esp - hh, 1) + " h")));
+    jornada = h(Card, { style: { background: "#fff", marginBottom: 10 } }, h("div", { style: { display: "flex", justifyContent: "space-between", fontFamily: FS, fontSize: 11.5 } }, h("b", null, "Jornada del mes"), h("span", { style: { fontFamily: FM } }, fmtNum(hh, 0) + " h de " + fmtNum(esp, 1) + " h")), h("div", { style: { position: "relative", height: 12, background: C.arena, border: "1px solid " + C.arena2, borderRadius: 6, margin: "8px 0 5px" } }, h("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: verde + "%", background: C.verde, borderRadius: naranja > 0 ? "6px 0 0 6px" : 6 } }), naranja > 0 && h("div", { style: { position: "absolute", left: verde + "%", top: 0, bottom: 0, width: naranja + "%", background: C.terracota, borderRadius: "0 6px 6px 0" } }), h("div", { style: { position: "absolute", left: "calc(" + marca + "% - 1px)", top: -4, bottom: -4, width: 2, background: C.grafito } })), h("div", { style: { display: "flex", justifyContent: "space-between", fontFamily: FS, fontSize: 10, color: C.gris } }, h("span", null, "La raya: parte de las " + fmtNum(params.jornadaAnual, 0) + " h que toca a este mes"), h("span", { style: { color: hh > esp ? C.terracota : C.verde, fontWeight: 600, whiteSpace: "nowrap" } }, Math.abs(hh - esp) < 0.05 ? "Justo" : fmtSigned(hh - esp, 1) + " h")));
   }
   return h("div", null,
     h(Card, { style: { marginBottom: 10 } }, h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 8 } }, h("div", null, h("div", { style: { fontFamily: FS, fontSize: 10, letterSpacing: 1.2, color: C.gris, textTransform: "uppercase" } }, "Líquido estimado"), h("div", { style: { fontFamily: FM, fontSize: 24, fontWeight: 700, color: C.grafito } }, fmtEUR(res.liquido))), h("div", { style: { textAlign: "right" } }, estado, h("div", { style: { fontFamily: FS, fontSize: 10, color: C.gris } }, "bruto " + fmtEUR(res.bruto)))), h("div", { style: { display: "flex", height: 13, borderRadius: 7, overflow: "hidden", margin: "8px 0 6px" } }, h("div", { style: { width: pct(res.liquido), background: C.verde } }), h("div", { style: { width: pct(ss), background: "#9AA3AD" } }), h("div", { style: { width: pct(irpf), background: C.terracota } })), h("div", { style: { display: "flex", justifyContent: "space-between", fontFamily: FS, fontSize: 10, color: C.gris, gap: 4 } }, h("span", { style: { color: C.verde, fontWeight: 700 } }, "■ Cobras " + fmtNum(res.liquido, 2)), h("span", null, "■ S. Social " + fmtNum(ss, 2)), h("span", null, h("span", { style: { color: C.terracota } }, "■"), " IRPF " + fmtNum(irpf, 2)))),
@@ -5796,7 +5797,7 @@ function TabAnio({
     value: refer.diasEfectivos,
     nota: "Días efectivos de trabajo"
   }), /*#__PURE__*/React.createElement(Row, {
-    label: "Jornada de convenio",
+    label: "Horas al día según convenio",
     value: fmtH(refer.jornadaConvenio),
     nota: params.jornadaAnual + " h ÷ " + refer.diasEfectivos + " días"
   }), /*#__PURE__*/React.createElement("div", {
@@ -5805,8 +5806,9 @@ function TabAnio({
       margin: "6px 0"
     }
   }), /*#__PURE__*/React.createElement(Row, {
-    label: "Exceso anual",
+    label: "Exceso generado de referencia",
     value: fmtH(refer.excesoHoras),
+    nota: "Antes de disfrutar los días de exceso",
     bold: true,
     color: C.terracota
   }), /*#__PURE__*/React.createElement(Row, {

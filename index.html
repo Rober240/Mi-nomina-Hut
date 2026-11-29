@@ -19,7 +19,7 @@
 .emblema-gira{animation:emblIn 1.1s cubic-bezier(.2,.8,.2,1) both,emblGira 28s linear 1.1s infinite;will-change:transform}
 @keyframes emblIn{from{opacity:0;transform:rotate(-120deg) scale(.7)}to{opacity:1;transform:rotate(0) scale(1)}}
 @keyframes emblGira{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.emblema-gira{animation:none}}
+@media (prefers-reduced-motion:reduce){.emblema-gira{animation:none} *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important;scroll-behavior:auto !important}}
 
   html, body { margin:0; padding:0; background:#fff; -webkit-text-size-adjust:100%; }
   #root { min-height:100vh; }
@@ -408,7 +408,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.15 · noviembre 2026";
+const VERSION = "v15.16 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -2985,9 +2985,9 @@ function Campo({
     style: {
       display: "block",
       fontFamily: FS,
-      fontSize: 11.5,
+      fontSize: 12,
       color: C.gris,
-      marginBottom: 3
+      marginBottom: 4
     }
   }, label), /*#__PURE__*/React.createElement("div", {
     style: {
@@ -3011,11 +3011,12 @@ function Campo({
     },
     style: {
       flex: 1,
-      padding: "9px 10px",
+      minHeight: 44,
+      padding: "10px 11px",
       borderRadius: 8,
       border: "1px solid " + C.arena2,
       fontFamily: FM,
-      fontSize: 14,
+      fontSize: 16,
       background: C.arena,
       color: C.grafito,
       minWidth: 0
@@ -3030,7 +3031,7 @@ function Campo({
   }, suffix)), nota && /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: FS,
-      fontSize: 10,
+      fontSize: 11,
       color: C.gris,
       marginTop: 3,
       lineHeight: 1.4
@@ -3052,9 +3053,10 @@ function Boton({
       color: secundario ? color || C.grafito : "#fff",
       border: secundario ? "1px solid " + C.arena2 : "none",
       borderRadius: 8,
-      padding: "10px 14px",
+      minHeight: 44,
+      padding: "11px 14px",
       fontFamily: FS,
-      fontSize: 13,
+      fontSize: 13.5,
       fontWeight: 600,
       cursor: "pointer",
       display: "flex",
@@ -6719,7 +6721,7 @@ function App() {
         border: "none",
         borderRadius: "9px 9px 0 0",
         padding: "8px 2px",
-        fontSize: 10.5,
+        fontSize: 11.5,
         fontWeight: 600,
         display: "flex",
         flexDirection: "column",
@@ -6728,7 +6730,7 @@ function App() {
         cursor: "pointer"
       }
     }, /*#__PURE__*/React.createElement(I, {
-      size: 16
+      size: 18
     }), t.label);
   }))), falloGuardado && /*#__PURE__*/React.createElement("div", {
     style: {

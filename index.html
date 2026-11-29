@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.10 · noviembre 2026";
+const VERSION = "v15.11 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -5502,8 +5502,8 @@ function TabMes({
     nota: "Media de " + fmtH(exc.mediaHorasDia) + " por día trabajado"
   }), /*#__PURE__*/React.createElement(Row, {
     label: "Días de exceso (EX)",
-    value: fmtDias(exc.diasExceso) + " este mes · " + fmtDias(exc.diasExcesoAcum) + " en el año",
-    nota: "Los EX ya están descontados de las horas trabajadas"
+    value: fmtDias(exc.diasExceso),
+    nota: fmtDias(exc.diasExcesoAcum) + " en el año. Ya están descontados de las horas trabajadas"
   }))))), /*#__PURE__*/React.createElement(Plegable, {
     titulo: "Contraste con la nómina y el banco",
     subtitulo: cmp.resumen,

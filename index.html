@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15 · noviembre 2026";
+const VERSION = "v15.1 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -3437,6 +3437,37 @@ function construirInforme(tipo, ctx) {
     const leyenda = Object.keys(turnos).filter(c => c !== "D").map(c => c + " = " + turnos[c].nombre + (turnos[c].horas > 0 ? " (" + fmtNum(turnos[c].horas, 1) + " h)" : "")).join(" · ");
     return { titulo: "Cuadrante " + year, archivo: "Cuadrante_" + year, apaisado: true, secciones: [{ titulo: "Turnos del año", cab, fmts, filas, total: tot, colorCod, compacta: true, nota: leyenda + " · F = festivo libre · · = domingo libre." }] };
   }
+  if (tipo === "turnos") {
+    const cuad = ctx.cuad || {};
+    const turnos = ctx.turnos || TURNOS_DEFAULT;
+    const cods = ORDEN_TURNOS.filter(c => c !== "D").concat(Object.keys(turnos).filter(c => c !== "D" && ORDEN_TURNOS.indexOf(c) < 0));
+    const tot = {};
+    cods.forEach(c => { tot[c] = 0; });
+    let tH = 0;
+    const filas = [];
+    for (let mm = 1; mm <= 12; mm++) {
+      const cnt = {};
+      cods.forEach(c => { cnt[c] = 0; });
+      let hM = 0;
+      (cuad[mm] || []).forEach(c => {
+        if (cnt[c] !== undefined) { cnt[c]++; tot[c]++; }
+        const t = turnos[c];
+        if (t && t.horas > 0) hM += t.horas;
+      });
+      tH += hM;
+      filas.push([MESES_CORTO[mm - 1]].concat(cods.map(c => cnt[c] || null), [hM || null]));
+    }
+    const trabajo = cods.filter(c => turnos[c] && turnos[c].horas > 0);
+    const nTrab = trabajo.reduce((a, c) => a + tot[c], 0);
+    const kv = cods.filter(c => tot[c] > 0).map(c => {
+      const t = turnos[c] || {};
+      const h = t.horas > 0 ? tot[c] * t.horas : 0;
+      const nota = (t.horas > 0 ? fmtNum(t.horas, 1).replace(",0", "") + " h cada uno · " + fmtNum(h, 0) + " h en total" : "") + (t.horas > 0 && nTrab ? " · " + fmtNum(tot[c] / nTrab * 100, 0) + " % de los turnos de trabajo" : "");
+      return [c + " · " + (t.nombre || c), tot[c] + (tot[c] === 1 ? " día" : " días"), "t", nota];
+    });
+    kv.push(["Turnos de trabajo en el año", nTrab, "n0", fmtNum(tH, 0) + " h", true]);
+    return { titulo: "Turnos del año " + year, archivo: "Turnos_" + year, secciones: [{ titulo: "Resumen del año", kv }, { titulo: "Mes a mes", cab: ["Mes"].concat(cods, ["Horas"]), fmts: ["t"].concat(cods.map(() => "n0"), ["n0"]), filas, total: ["Total"].concat(cods.map(c => tot[c]), [tH]), nota: "Según el calendario de Turnos. V = vacaciones, EX = días de compensación de exceso. Los días libres no se cuentan." }] };
+  }
   if (tipo === "dosanios") {
     const ya = year - 1;
     const cAll = ctx.cuadrante || {};
@@ -3519,7 +3550,7 @@ function TabInformes({ year, mesInicial, generar }) {
   const [vista, setVista] = useState(false);
   const inf = vista ? generar(tipo, m) : null;
   const cambia = f => v => { f(v); setVista(false); };
-  const opciones = [["mes", "Nómina de un mes"], ["anio", "Resumen del año"], ["banco", "Calculado frente a ingresado"], ["extras", "Horas extra del año"], ["festivos", "Festivos trabajados"], ["findes", "Fines de semana trabajados"], ["dosanios", "Findes y festivos de dos años"], ["cuadrante", "Cuadrante del año"], ["vacaciones", "Pluses de vacaciones (agosto)"]];
+  const opciones = [["mes", "Nómina de un mes"], ["anio", "Resumen del año"], ["banco", "Calculado frente a ingresado"], ["extras", "Horas extra del año"], ["festivos", "Festivos trabajados"], ["findes", "Fines de semana trabajados"], ["dosanios", "Findes y festivos de dos años"], ["cuadrante", "Cuadrante del año"], ["turnos", "Turnos del año"], ["vacaciones", "Pluses de vacaciones (agosto)"]];
   return React.createElement("div", null, React.createElement(Titulo, { texto: "Informes · " + year, color: C.grafito }), React.createElement("div", { style: { fontFamily: FS, fontSize: 11, color: C.gris, marginBottom: 10, lineHeight: 1.45 } }, "Elige el informe y cómo quieres verlo. El año es el que tengas seleccionado arriba."), React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginBottom: 10 } }, opciones.map(o => React.createElement("button", { key: o[0], onClick: () => cambia(setTipo)(o[0]), style: { padding: "10px 8px", borderRadius: 9, border: tipo === o[0] ? "2px solid " + C.grafito : "1px solid " + C.arena2, background: tipo === o[0] ? C.grafito : "#fff", color: tipo === o[0] ? "#fff" : C.grafito, fontFamily: FS, fontSize: 12, fontWeight: 600, lineHeight: 1.25, textAlign: "left", cursor: "pointer", minHeight: 46 } }, o[1]))), tipo === "mes" && React.createElement("select", { value: m, onChange: e => cambia(setM)(Number(e.target.value)), style: Object.assign({}, selMes, { marginBottom: 8 }) }, MESES.map((n, i) => React.createElement("option", { key: i, value: i + 1 }, n + " " + year))), React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginBottom: 12 } }, React.createElement(Boton, { secundario: !vista, color: C.grafito, onClick: () => setVista(!vista) }, vista ? "Ocultar" : "En pantalla"), React.createElement(Boton, { secundario: true, color: C.grafito, onClick: () => informePDF(generar(tipo, m)) }, React.createElement(IcPrint, { size: 13 }), " PDF"), React.createElement(Boton, { secundario: true, color: C.verde, onClick: () => informeExcel(generar(tipo, m)) }, React.createElement(IcDownload, { size: 13 }), " Excel")), inf && React.createElement("div", { style: { border: "1px solid " + C.arena2, borderRadius: 10, padding: 12, background: "#fff" } }, React.createElement("style", null, INFORME_CSS), React.createElement("div", { className: "inf", dangerouslySetInnerHTML: { __html: informeHTML(inf, false) } })));
 }
 

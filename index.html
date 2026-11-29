@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.4 · noviembre 2026";
+const VERSION = "v15.5 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -3455,7 +3455,15 @@ function construirInforme(tipo, ctx) {
     ded.push(["LÍQUIDO ESTIMADO", r.liquido, "eur", "", true]);
     const secc = [{ titulo: "Jornada", kv: [["Días trabajados", r.diasTrabajados, "n0"], ["Horas trabajadas", r.horasTrabajadas, "h"], ["Horas nocturnas", r.horasNocturnasTrab, "h"], ["Horas en domingo", r.horasDomingoTrab, "h"], ["Horas en festivo", r.horasFestivoTrab, "h"]] }, { titulo: "Devengos", kv: dev }, { titulo: "Deducciones", kv: ded }];
     if (r.conCalendario) secc.push({ titulo: "Exceso de jornada", kv: [["Horas trabajadas", r.horasTrabajadas, "h"], ["Corresponden", r.esperadaMes, "h", fmtNum(p.jornadaAnual, 0) + " h repartidas por días naturales"], ["Exceso del mes", r.excesoMes, "s1"], ["Acumulado del año", r.excesoAcumCal, "s1"]] });
-    if (ing[m] > 0) secc.push({ titulo: "Contraste con el ingreso", kv: [["Ingresado en cuenta", ing[m], "eur"], ["Diferencia (ingresado − calculado)", fmtSigned(ing[m] - r.liquido, 2) + " €", "t"]] });
+    const nomM = (ctx.nom || {})[m];
+    if (ing[m] > 0 || nomM > 0) {
+      const cmpI = contrasteNomina(r.liquido, nomM, ing[m]);
+      const kvC = [["Calculado por la app", r.liquido, "eur"]];
+      if (nomM > 0) kvC.push(["Líquido de la nómina", nomM, "eur"]);
+      if (ing[m] > 0) kvC.push(["Ingresado en el banco", ing[m], "eur"]);
+      cmpI.lineas.forEach(x => kvC.push([x.titulo, x.ok ? "✓" : "✗", "t", x.detalle]));
+      secc.push({ titulo: "Contraste con la nómina y el banco", kv: kvC });
+    }
     return { titulo: "Nómina estimada · " + MESES[m - 1] + " " + year, archivo: "Nomina_" + year + "_" + String(m).padStart(2, "0"), secciones: secc };
   }
   if (tipo === "anio") {
@@ -3477,13 +3485,16 @@ function construirInforme(tipo, ctx) {
     };
   }
   if (tipo === "banco") {
-    let sc = 0, si = 0;
+    const nomA = ctx.nom || {};
+    const val = v => v > 0 ? v : null;
+    const t = [0, 0, 0, 0, 0];
     const filas = anual.meses.map((x, i) => {
-      const v = ing[i + 1] > 0 ? ing[i + 1] : null;
-      if (v !== null) { sc += x.liquido; si += v; }
-      return [MESES_CORTO[i], x.liquido, v, v !== null ? v - x.liquido : null];
+      const n = val(nomA[i + 1]), b = val(ing[i + 1]);
+      if (n !== null) { t[0] += x.liquido; t[1] += n; }
+      if (n !== null && b !== null) { t[2] += n; t[3] += b; }
+      return [MESES_CORTO[i], x.liquido, n, b, n !== null ? n - x.liquido : null, n !== null && b !== null ? b - n : b !== null ? b - x.liquido : null];
     });
-    return { titulo: "Calculado frente a ingresado · " + year, archivo: "Comparativa_banco_" + year, secciones: [{ titulo: "Líquido mes a mes", cab: ["Mes", "Calculado", "Ingresado", "Diferencia"], fmts: ["t", "eur", "eur", "eur"], filas, total: ["Meses con ingreso", sc, si, si - sc], nota: "Diferencia = ingresado − calculado. Negativa: te han ingresado menos de lo calculado. El ingreso se apunta en la pestaña Mes, apartado Contraste con el ingreso." }] };
+    return { titulo: "Calculado, nómina y banco · " + year, archivo: "Comparativa_nomina_banco_" + year, secciones: [{ titulo: "Líquido mes a mes", cab: ["Mes", "Calculado", "Nómina", "Banco", "Nómina − app", "Banco − nómina"], fmts: ["t", "eur", "eur", "eur", "eur", "eur"], filas, total: ["Meses con nómina", t[0] || null, t[1] || null, t[3] || null, t[1] ? t[1] - t[0] : null, t[3] ? t[3] - t[2] : null], nota: "Nómina − app: negativo si la nómina es menor que lo calculado (margen de 1 € por redondeos). Banco − nómina: tiene que ser 0; si no hay nómina apuntada, la columna compara el banco con lo calculado. Los importes se apuntan en la pestaña Mes, apartado Contraste con la nómina y el banco." }] };
   }
   if (tipo === "cuadrante") {
     const cuad = ctx.cuad || {};
@@ -3645,7 +3656,7 @@ function TabInformes({ year, mesInicial, generar }) {
   const [vista, setVista] = useState(false);
   const inf = vista ? generar(tipo, m) : null;
   const cambia = f => v => { f(v); setVista(false); };
-  const opciones = [["mes", "Nómina de un mes"], ["anio", "Resumen del año"], ["banco", "Calculado frente a ingresado"], ["extras", "Horas extra del año"], ["festivos", "Festivos trabajados"], ["findes", "Fines de semana trabajados"], ["dosanios", "Findes y festivos de dos años"], ["cuadrante", "Cuadrante del año"], ["turnos", "Turnos del año"], ["vacaciones", "Pluses de vacaciones (agosto)"]];
+  const opciones = [["mes", "Nómina de un mes"], ["anio", "Resumen del año"], ["banco", "Calculado, nómina y banco"], ["extras", "Horas extra del año"], ["festivos", "Festivos trabajados"], ["findes", "Fines de semana trabajados"], ["dosanios", "Findes y festivos de dos años"], ["cuadrante", "Cuadrante del año"], ["turnos", "Turnos del año"], ["vacaciones", "Pluses de vacaciones (agosto)"]];
   return React.createElement("div", null, React.createElement(Titulo, { texto: "Informes · " + year, color: C.grafito }), React.createElement("div", { style: { fontFamily: FS, fontSize: 11, color: C.gris, marginBottom: 10, lineHeight: 1.45 } }, "Elige el informe y cómo quieres verlo. El año es el que tengas seleccionado arriba."), React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginBottom: 10 } }, opciones.map(o => React.createElement("button", { key: o[0], onClick: () => cambia(setTipo)(o[0]), style: { padding: "10px 8px", borderRadius: 9, border: tipo === o[0] ? "2px solid " + C.grafito : "1px solid " + C.arena2, background: tipo === o[0] ? C.grafito : "#fff", color: tipo === o[0] ? "#fff" : C.grafito, fontFamily: FS, fontSize: 12, fontWeight: 600, lineHeight: 1.25, textAlign: "left", cursor: "pointer", minHeight: 46 } }, o[1]))), tipo === "mes" && React.createElement("select", { value: m, onChange: e => cambia(setM)(Number(e.target.value)), style: Object.assign({}, selMes, { marginBottom: 8 }) }, MESES.map((n, i) => React.createElement("option", { key: i, value: i + 1 }, n + " " + year))), React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginBottom: 12 } }, React.createElement(Boton, { secundario: !vista, color: C.grafito, onClick: () => setVista(!vista) }, vista ? "Ocultar" : "En pantalla"), React.createElement(Boton, { secundario: true, color: C.grafito, onClick: () => informePDF(generar(tipo, m)) }, React.createElement(IcPrint, { size: 13 }), " PDF"), React.createElement(Boton, { secundario: true, color: C.verde, onClick: () => informeExcel(generar(tipo, m)) }, React.createElement(IcDownload, { size: 13 }), " Excel")), inf && React.createElement("div", { style: { border: "1px solid " + C.arena2, borderRadius: 10, padding: 12, background: "#fff" } }, React.createElement("style", null, INFORME_CSS), React.createElement("div", { className: "inf", dangerouslySetInnerHTML: { __html: informeHTML(inf, false) } })));
 }
 
@@ -4782,6 +4793,8 @@ function TabMes({
   setHeManual,
   ingreso,
   setIngreso,
+  nomina,
+  setNomina,
   setTurnosRotativos,
   setPagasProrrateadas,
   incluirPaga,
@@ -4802,6 +4815,47 @@ function TabMes({
   const alterna = k => setAbiertos(prev => Object.assign({}, prev, {
     [k]: !prev[k]
   }));
+  const cmp = contrasteNomina(res.liquido, nomina, ingreso);
+  const campoEuro = (label, valor, alCambiar) => /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: 8
+    }
+  }, /*#__PURE__*/React.createElement("label", {
+    style: {
+      fontFamily: FS,
+      fontSize: 10.5,
+      color: C.gris
+    }
+  }, label), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 7
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "number",
+    inputMode: "decimal",
+    step: "0.01",
+    value: valor || "",
+    placeholder: "0,00",
+    onChange: e => alCambiar(parseFloat(e.target.value) || 0),
+    style: {
+      flex: 1,
+      padding: "11px",
+      borderRadius: 8,
+      border: "1px solid " + C.arena2,
+      fontFamily: FM,
+      fontSize: 17,
+      background: "#fff",
+      minWidth: 0
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: FS,
+      fontSize: 13,
+      color: C.gris
+    }
+  }, "€")));
   return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
@@ -4836,6 +4890,7 @@ function TabMes({
     heManual: heManual,
     heImporte: heImporte,
     ingreso: ingreso,
+    nomina: nomina,
     proximo: proximo,
     cuadMes: cuadMes,
     turnos: turnos,
@@ -5357,9 +5412,9 @@ function TabMes({
     value: fmtDias(exc.diasExceso) + " este mes · " + fmtDias(exc.diasExcesoAcum) + " en el año",
     nota: "Los EX ya están descontados de las horas trabajadas"
   }))))), /*#__PURE__*/React.createElement(Plegable, {
-    titulo: "Contraste con el ingreso",
-    subtitulo: ingreso > 0 ? Math.abs(ingreso - res.liquido) < 1 ? "Cuadra con lo calculado" : "Diferencia " + fmtSigned(ingreso - res.liquido, 2) + " €" : "Sin apuntar",
-    color: ingreso > 0 && Math.abs(ingreso - res.liquido) >= 1 ? C.rojo : C.gris,
+    titulo: "Contraste con la nómina y el banco",
+    subtitulo: cmp.resumen,
+    color: cmp.alerta ? C.rojo : C.gris,
     abierto: !!abiertos.ing,
     onToggle: () => alterna("ing")
   }, /*#__PURE__*/React.createElement(Card, null, /*#__PURE__*/React.createElement("div", {
@@ -5370,81 +5425,97 @@ function TabMes({
       marginBottom: 9,
       lineHeight: 1.45
     }
-  }, "Cuando llegue el ingreso al banco, apúntalo aquí para comprobar que cuadra con lo calculado. Si no cuadra, revisa la nómina línea a línea."), /*#__PURE__*/React.createElement("div", {
+  }, "Dos comprobaciones: cuando tengas la nómina, apunta su líquido para ver si cuadra con lo calculado; cuando llegue el ingreso, apúntalo para ver si coincide con la nómina."), campoEuro("Líquido de la nómina", nomina, v => setNomina(mes, v)), campoEuro("Ingresado en el banco", ingreso, v => setIngreso(mes, v)), cmp.lineas.map((x, k) => /*#__PURE__*/React.createElement("div", {
+    key: k,
+    style: {
+      marginTop: 8,
+      padding: "11px 12px",
+      borderRadius: 8,
+      background: x.ok ? "#EDF4F3" : "#FBEAEA",
+      border: "1px solid " + (x.ok ? C.verde : C.rojo) + "44"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       alignItems: "center",
-      gap: 7
+      gap: 7,
+      marginBottom: x.detalle ? 5 : 0
     }
-  }, /*#__PURE__*/React.createElement("input", {
-    type: "number",
-    step: "0.01",
-    value: ingreso || "",
-    placeholder: "0,00",
-    onChange: e => setIngreso(mes, parseFloat(e.target.value) || 0),
-    style: {
-      flex: 1,
-      padding: "11px",
-      borderRadius: 8,
-      border: "1px solid " + C.arena2,
-      fontFamily: FM,
-      fontSize: 17,
-      background: "#fff",
-      minWidth: 0
-    }
+  }, x.ok ? /*#__PURE__*/React.createElement(IcCheck, {
+    size: 15,
+    color: C.verde
+  }) : /*#__PURE__*/React.createElement(IcWarn, {
+    size: 15,
+    color: C.rojo
   }), /*#__PURE__*/React.createElement("span", {
     style: {
       fontFamily: FS,
-      fontSize: 13,
-      color: C.gris
+      fontSize: 12.5,
+      fontWeight: 700,
+      color: x.ok ? C.verde : C.rojo
     }
-  }, "€")), ingreso > 0 && (() => {
-    const dif = ingreso - res.liquido;
-    const cuadra = Math.abs(dif) < 1;
-    const aFavor = dif < 0;
-    return /*#__PURE__*/React.createElement("div", {
-      style: {
-        marginTop: 10,
-        padding: "11px 12px",
-        borderRadius: 8,
-        background: cuadra ? "#EDF4F3" : "#FBEAEA",
-        border: "1px solid " + (cuadra ? C.verde : C.rojo) + "44"
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        display: "flex",
-        alignItems: "center",
-        gap: 7,
-        marginBottom: cuadra ? 0 : 5
-      }
-    }, cuadra ? /*#__PURE__*/React.createElement(IcCheck, {
-      size: 15,
-      color: C.verde
-    }) : /*#__PURE__*/React.createElement(IcWarn, {
-      size: 15,
-      color: C.rojo
-    }), /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontFamily: FS,
-        fontSize: 12.5,
-        fontWeight: 700,
-        color: cuadra ? C.verde : C.rojo
-      }
-    }, cuadra ? "Cuadra con lo calculado" : "Diferencia de " + fmtEUR(Math.abs(dif)))), !cuadra && /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontFamily: FS,
-        fontSize: 11,
-        color: C.grafito,
-        lineHeight: 1.5
-      }
-    }, "Calculado ", fmtEUR(res.liquido), " · ingresado ", fmtEUR(ingreso), ".", aFavor ? " Te han pagado de menos, o hay algún concepto que la app está sumando y tú no cobras. Revisa el interruptor de turnicidad y los turnos del calendario." : " Te han pagado de más, o falta algo por meter: horas extraordinarias, turnos de fin de semana o festivos."));
-  })())));
+  }, x.titulo)), x.detalle && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 11,
+      color: C.grafito,
+      lineHeight: 1.5
+    }
+  }, x.detalle))))));
+}
+
+/* Contraste en dos pasos:
+   1) lo calculado por la app frente al líquido de la nómina (margen de 1 €,
+      por redondeos de la app);
+   2) el líquido de la nómina frente a lo ingresado en el banco (tiene que
+      coincidir al céntimo).
+   Sin nómina apuntada, se compara directamente lo calculado con el banco. */
+function contrasteNomina(calc, nomina, banco) {
+  const lineas = [];
+  const nom = nomina > 0 ? nomina : 0;
+  const ban = banco > 0 ? banco : 0;
+  const explica = (dif, otro) => dif < 0 ? " La " + otro + " es menor: te han pagado de menos, o la app suma algún concepto que tú no cobras. Revisa el interruptor de turnicidad y los turnos del calendario." : " La " + otro + " es mayor: falta algo por meter en la app, como horas extra, turnos de fin de semana o festivos.";
+  if (nom) {
+    const d = nom - calc;
+    const ok = Math.abs(d) < 1;
+    lineas.push({
+      ok: ok,
+      corto: ok ? "App = nómina" : "App y nómina: " + fmtSigned(d, 2) + " €",
+      titulo: ok ? "La app cuadra con la nómina" : "La nómina y la app difieren en " + fmtEUR(Math.abs(d)),
+      detalle: ok ? "" : "Calculado " + fmtEUR(calc) + " · nómina " + fmtEUR(nom) + "." + explica(d, "nómina")
+    });
+  }
+  if (ban) {
+    if (nom) {
+      const d = ban - nom;
+      const ok = Math.abs(d) < 0.01;
+      lineas.push({
+        ok: ok,
+        corto: ok ? "banco = nómina" : "banco y nómina: " + fmtSigned(d, 2) + " €",
+        titulo: ok ? "El ingreso coincide con la nómina" : "El ingreso no coincide con la nómina: " + fmtSigned(d, 2) + " €",
+        detalle: ok ? "" : "Nómina " + fmtEUR(nom) + " · ingresado " + fmtEUR(ban) + ". Lo ingresado tiene que ser exactamente el líquido de la nómina. Si no coincide, pide a la empresa que lo explique (anticipo, embargo, error en la transferencia…)."
+      });
+    } else {
+      const d = ban - calc;
+      const ok = Math.abs(d) < 1;
+      lineas.push({
+        ok: ok,
+        corto: ok ? "Cuadra con el banco" : "Banco: " + fmtSigned(d, 2) + " €",
+        titulo: ok ? "El ingreso cuadra con lo calculado" : "El ingreso y la app difieren en " + fmtEUR(Math.abs(d)),
+        detalle: ok ? "" : "Calculado " + fmtEUR(calc) + " · ingresado " + fmtEUR(ban) + "." + explica(d, "cantidad ingresada").replace("La cantidad ingresada es", "Lo ingresado es") + " Apunta también el líquido de la nómina para saber si la diferencia viene de la nómina o del ingreso."
+      });
+    }
+  }
+  const alerta = lineas.some(x => !x.ok);
+  let resumen = "Sin apuntar";
+  if (lineas.length) resumen = alerta ? lineas.filter(x => !x.ok).map(x => x.corto).join(" · ") : nom && ban ? "Cuadra la nómina y el banco" : nom ? "Cuadra con la nómina" : "Cuadra con el banco";
+  return { lineas: lineas, alerta: alerta, resumen: resumen };
 }
 
 /* ============================================================
    PANEL DEL MES: todo lo importante de un vistazo
    ============================================================ */
-function PanelMes({ year, mes, res, exc, vac, heHoras, heManual, heImporte, ingreso, proximo, cuadMes, turnos, params }) {
+function PanelMes({ year, mes, res, exc, vac, heHoras, heManual, heImporte, ingreso, nomina, proximo, cuadMes, turnos, params }) {
   const h = React.createElement;
   const nd = daysInMonth(year, mes);
   const sigMes = MESES[mes === 12 ? 0 : mes].toLowerCase();
@@ -5463,11 +5534,9 @@ function PanelMes({ year, mes, res, exc, vac, heHoras, heManual, heImporte, ingr
   const irpf = res.dIrpf || 0;
   const bruto = res.bruto > 0 ? res.bruto : 1;
   const pct = v => Math.max(0, v / bruto * 100) + "%";
-  let estado = h("div", { style: { fontFamily: FS, fontSize: 11, color: C.gris, fontWeight: 600 } }, "Ingreso sin apuntar");
-  if (ingreso > 0) {
-    const dif = ingreso - res.liquido;
-    estado = Math.abs(dif) < 1 ? h("div", { style: { fontFamily: FS, fontSize: 11.5, color: C.verde, fontWeight: 700 } }, "✓ Cuadra con el banco") : h("div", { style: { fontFamily: FS, fontSize: 11.5, color: C.rojo, fontWeight: 700 } }, "Diferencia " + fmtSigned(dif, 2) + " €");
-  }
+  const cmpP = contrasteNomina(res.liquido, nomina, ingreso);
+  let estado = h("div", { style: { fontFamily: FS, fontSize: 11, color: C.gris, fontWeight: 600 } }, "Nómina e ingreso sin apuntar");
+  if (cmpP.lineas.length) estado = h("div", { style: { fontFamily: FS, fontSize: 11.5, color: cmpP.alerta ? C.rojo : C.verde, fontWeight: 700 } }, cmpP.alerta ? "No cuadra · mira el contraste" : "✓ " + cmpP.resumen);
   /* Fichas */
   const ficha = (titulo, valor, sub, color, cero) => h("div", { style: { background: "#fff", border: "1px solid " + C.arena2, borderTop: "3px solid " + color, borderRadius: 10, padding: "7px 8px", minWidth: 0 } }, h("div", { style: { fontFamily: FS, fontSize: 9, color: C.gris, textTransform: "uppercase", letterSpacing: 0.4, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, titulo), h("div", { style: { fontFamily: FM, fontSize: 17, fontWeight: 700, marginTop: 1, color: cero ? "#9AA3AD" : color === C.terracota && titulo === "Exceso" ? C.terracota : C.grafito, whiteSpace: "nowrap" } }, valor), h("div", { style: { fontFamily: FS, fontSize: 9.5, color: C.gris, lineHeight: 1.3 } }, sub));
   const hDF = (res.horasDomingoTrab || 0) + (res.horasFestivoTrab || 0);
@@ -5868,6 +5937,7 @@ function App() {
   const [horasExtra, setHorasExtra] = useState({
     2026: {}
   });
+  const [liquidosNomina, setLiquidosNomina] = useState({});
   const [ingresos, setIngresos] = useState({
     2026: {}
   });
@@ -5918,6 +5988,10 @@ function App() {
       try {
         const r = await window.storage.get("ingresos");
         if (r && r.value) setIngresos(JSON.parse(r.value));
+      } catch (e) {}
+      try {
+        const r = await window.storage.get("liquidosNomina");
+        if (r && r.value) setLiquidosNomina(JSON.parse(r.value));
       } catch (e) {}
       try {
         const r = await window.storage.get("pagasEnMes");
@@ -5971,6 +6045,9 @@ function App() {
     if (cargado) guardar("ingresos", ingresos);
   }, [ingresos, cargado, guardar]);
   useEffect(() => {
+    if (cargado) guardar("liquidosNomina", liquidosNomina);
+  }, [liquidosNomina, cargado, guardar]);
+  useEffect(() => {
     if (cargado) guardar("pagasEnMes", pagasEnMes);
   }, [pagasEnMes, cargado, guardar]);
   useEffect(() => {
@@ -5989,6 +6066,7 @@ function App() {
   const cuad = cuadrante[year] || {};
   const he = horasExtra[year] || {};
   const ing = ingresos[year] || {};
+  const nom = liquidosNomina[year] || {};
   const pagasAnio = pagasEnMes[year] || {};
   const setIncluirPaga = (m, valor) => setPagasEnMes(prev => Object.assign({}, prev, {
     [year]: Object.assign({}, prev[year] || {}, {
@@ -6087,6 +6165,11 @@ function App() {
       [m]: v
     })
   }));
+  const setNomina = (m, v) => setLiquidosNomina(prev => Object.assign({}, prev, {
+    [year]: Object.assign({}, prev[year] || {}, {
+      [m]: v
+    })
+  }));
   /* Limpieza del mes. "turnos" deja el calendario en blanco; "todo" borra
      además las horas extra y el ingreso contrastado de ese mes. */
   const limpiarMes = alcance => {
@@ -6106,6 +6189,13 @@ function App() {
         });
       });
       setIngresos(prev => {
+        const anio = Object.assign({}, prev[year] || {});
+        delete anio[mes];
+        return Object.assign({}, prev, {
+          [year]: anio
+        });
+      });
+      setLiquidosNomina(prev => {
         const anio = Object.assign({}, prev[year] || {});
         delete anio[mes];
         return Object.assign({}, prev, {
@@ -6172,6 +6262,7 @@ function App() {
       cuadrante,
       horasExtra,
       ingresos,
+      liquidosNomina,
       pagasEnMes,
       ajustesLiq,
       liqActiva,
@@ -6208,6 +6299,7 @@ function App() {
         setCuadrante(d.cuadrante);
         setHorasExtra(d.horasExtra || {});
         setIngresos(d.ingresos || {});
+        setLiquidosNomina(d.liquidosNomina || {});
         setPagasEnMes(d.pagasEnMes || {});
         setAjustesLiq(d.ajustesLiq || {});
         setLiqActiva(d.liqActiva || {});
@@ -6323,7 +6415,7 @@ function App() {
     const fila = (l, v, n) => "<tr><td>" + l + (n ? "<br><span style='font-size:9px;color:#6B7280'>" + n + "</span>" : "") + "</td><td class='r'>" + v + "</td></tr>";
     let cuerpo = "";
     if (ambito === "mes") {
-      cuerpo = "<h1>Nómina estimada · " + MESES[mes - 1] + " " + year + "</h1>" + "<div class='sub'>Oficial de 1ª · Mantenimiento SC HUT · Convenio del Metal de Toledo</div>" + "<h2>Jornada</h2><table>" + fila("Días trabajados", resMes.diasTrabajados) + fila("Horas trabajadas", fmtH(resMes.horasTrabajadas)) + fila("Horas nocturnas", fmtH(resMes.horasNocturnasTrab)) + fila("Horas en domingo", fmtH(resMes.horasDomingoTrab)) + fila("Horas en festivo", fmtH(resMes.horasFestivoTrab)) + "</table>" + "<h2>Devengos</h2><table>" + fila("Salario base", fmtEUR(resMes.impSalarioBase)) + fila("Plus de actividad", fmtEUR(resMes.impActividad)) + fila("Plus de turnicidad", fmtEUR(resMes.impTurnicidad)) + fila("Plus de nocturnidad", fmtEUR(resMes.impNocturnidad), resMes.desfasePluses ? "Horas de " + etiquetaMes(resMes.mesOrigen) : "") + fila("Plus de domingos", fmtEUR(resMes.impDomingo), resMes.desfasePluses ? "Horas de " + etiquetaMes(resMes.mesOrigen) : "") + fila("Plus de festivos", fmtEUR(resMes.impFestivo), resMes.desfasePluses ? "Horas de " + etiquetaMes(resMes.mesOrigen) : "") + (resMes.impHorasExtra > 0 ? fila("Horas extraordinarias", fmtEUR(resMes.impHorasExtra)) : "") + (resMes.impLiquidacionVac > 0 ? fila("Pluses variables de vacaciones", fmtEUR(resMes.impLiquidacionVac), "Promedio sept-ago · Acuerdo JAL, cláusula 4") : "") + (resMes.impProrrataPagas > 0 ? fila("Prorrata de pagas extra", fmtEUR(resMes.impProrrataPagas), "Un doceavo de las tres pagas") : "") + (resMes.impPagaExtra > 0 ? fila(nombrePagaMes(mes), fmtEUR(resMes.impPagaExtra)) : "") + "<tr class='tot'><td>TOTAL BRUTO</td><td class='r'>" + fmtEUR(resMes.bruto) + "</td></tr></table>" + "<h2>Deducciones</h2><table>" + fila("Base de cotización", fmtEUR(resMes.baseCotizacion), resMes.prorrateoPagas ? "Igual al bruto: la prorrata ya va dentro" : resMes.impPagaExtra > 0 ? "Bruto sin la paga + prorrata. La paga no cotiza" : "Bruto + prorrata de pagas") + fila("Contingencias comunes " + p.contingenciasComunesPct + "%", "− " + fmtEUR(resMes.dContingencias)) + fila("MEI " + p.meiPct + "%", "− " + fmtEUR(resMes.dMei)) + fila("Desempleo y F.P. " + p.desempleoFogasaFpPct + "%", "− " + fmtEUR(resMes.dDesempleo)) + (resMes.dHorasExtraCot > 0 ? fila("Cotización horas extra " + resMes.heCotPct + "%", "− " + fmtEUR(resMes.dHorasExtraCot)) : "") + fila("IRPF " + p.irpfPct + "%", "− " + fmtEUR(resMes.dIrpf)) + "<tr class='tot'><td>LÍQUIDO ESTIMADO</td><td class='r'>" + fmtEUR(resMes.liquido) + "</td></tr></table>" + (ing[mes] > 0 ? "<h2>Contraste con el ingreso</h2><table>" + fila("Ingresado en cuenta", fmtEUR(ing[mes])) + fila("Diferencia con lo calculado", (ing[mes] - resMes.liquido >= 0 ? "+ " : "− ") + fmtEUR(Math.abs(ing[mes] - resMes.liquido))) + "</table>" : "");
+      cuerpo = "<h1>Nómina estimada · " + MESES[mes - 1] + " " + year + "</h1>" + "<div class='sub'>Oficial de 1ª · Mantenimiento SC HUT · Convenio del Metal de Toledo</div>" + "<h2>Jornada</h2><table>" + fila("Días trabajados", resMes.diasTrabajados) + fila("Horas trabajadas", fmtH(resMes.horasTrabajadas)) + fila("Horas nocturnas", fmtH(resMes.horasNocturnasTrab)) + fila("Horas en domingo", fmtH(resMes.horasDomingoTrab)) + fila("Horas en festivo", fmtH(resMes.horasFestivoTrab)) + "</table>" + "<h2>Devengos</h2><table>" + fila("Salario base", fmtEUR(resMes.impSalarioBase)) + fila("Plus de actividad", fmtEUR(resMes.impActividad)) + fila("Plus de turnicidad", fmtEUR(resMes.impTurnicidad)) + fila("Plus de nocturnidad", fmtEUR(resMes.impNocturnidad), resMes.desfasePluses ? "Horas de " + etiquetaMes(resMes.mesOrigen) : "") + fila("Plus de domingos", fmtEUR(resMes.impDomingo), resMes.desfasePluses ? "Horas de " + etiquetaMes(resMes.mesOrigen) : "") + fila("Plus de festivos", fmtEUR(resMes.impFestivo), resMes.desfasePluses ? "Horas de " + etiquetaMes(resMes.mesOrigen) : "") + (resMes.impHorasExtra > 0 ? fila("Horas extraordinarias", fmtEUR(resMes.impHorasExtra)) : "") + (resMes.impLiquidacionVac > 0 ? fila("Pluses variables de vacaciones", fmtEUR(resMes.impLiquidacionVac), "Promedio sept-ago · Acuerdo JAL, cláusula 4") : "") + (resMes.impProrrataPagas > 0 ? fila("Prorrata de pagas extra", fmtEUR(resMes.impProrrataPagas), "Un doceavo de las tres pagas") : "") + (resMes.impPagaExtra > 0 ? fila(nombrePagaMes(mes), fmtEUR(resMes.impPagaExtra)) : "") + "<tr class='tot'><td>TOTAL BRUTO</td><td class='r'>" + fmtEUR(resMes.bruto) + "</td></tr></table>" + "<h2>Deducciones</h2><table>" + fila("Base de cotización", fmtEUR(resMes.baseCotizacion), resMes.prorrateoPagas ? "Igual al bruto: la prorrata ya va dentro" : resMes.impPagaExtra > 0 ? "Bruto sin la paga + prorrata. La paga no cotiza" : "Bruto + prorrata de pagas") + fila("Contingencias comunes " + p.contingenciasComunesPct + "%", "− " + fmtEUR(resMes.dContingencias)) + fila("MEI " + p.meiPct + "%", "− " + fmtEUR(resMes.dMei)) + fila("Desempleo y F.P. " + p.desempleoFogasaFpPct + "%", "− " + fmtEUR(resMes.dDesempleo)) + (resMes.dHorasExtraCot > 0 ? fila("Cotización horas extra " + resMes.heCotPct + "%", "− " + fmtEUR(resMes.dHorasExtraCot)) : "") + fila("IRPF " + p.irpfPct + "%", "− " + fmtEUR(resMes.dIrpf)) + "<tr class='tot'><td>LÍQUIDO ESTIMADO</td><td class='r'>" + fmtEUR(resMes.liquido) + "</td></tr></table>" + (ing[mes] > 0 || nom[mes] > 0 ? "<h2>Contraste con la nómina y el banco</h2><table>" + (nom[mes] > 0 ? fila("Líquido de la nómina", fmtEUR(nom[mes])) : "") + (ing[mes] > 0 ? fila("Ingresado en el banco", fmtEUR(ing[mes])) : "") + contrasteNomina(resMes.liquido, nom[mes], ing[mes]).lineas.map(x => fila(x.titulo, x.ok ? "✓" : "✗")).join("") + "</table>" : "");
     } else {
       let filas = "";
       anual.meses.forEach((m2, i) => {
@@ -6557,6 +6649,8 @@ function App() {
     setHeManual: setHeManual,
     ingreso: ing[mes],
     setIngreso: setIngreso,
+    nomina: nom[mes],
+    setNomina: setNomina,
     setTurnosRotativos: v => setField("turnosRotativos", v),
     setPagasProrrateadas: v => setField("pagasProrrateadas", v),
     incluirPaga: !!pagasAnio[mes],
@@ -6596,6 +6690,7 @@ function App() {
       refer: refer,
       p: p,
       ing: ing,
+      nom: nom,
       liquidacion: liquidacion,
       cuad: cuad,
       turnos: turnos,
@@ -6688,7 +6783,7 @@ function App() {
     mes: mes,
     tieneTurnos: !!cuad[mes],
     tieneHE: !!he[mes],
-    tieneIngreso: !!ing[mes],
+    tieneIngreso: !!ing[mes] || !!nom[mes],
     onLimpiar: limpiarMes,
     onCerrar: () => setLimpiezaAbierta(false)
   }), bienvenida && /*#__PURE__*/React.createElement(Bienvenida, {

@@ -403,7 +403,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v14.3 · noviembre 2026 · prueba";
+const VERSION = "v14.4 · noviembre 2026 · prueba";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -4486,19 +4486,15 @@ function TabMes({
     label: "Domingos y festivos",
     valor: fmtNum(res.horasDomingoTrab + res.horasFestivoTrab, 0) + " h",
     color: res.horasDomingoTrab + res.horasFestivoTrab > 0 ? C.rojo : C.gris
-  }))), vac && /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontFamily: FS,
-      fontSize: 11.5,
-      lineHeight: 1.5,
-      padding: "9px 11px",
-      borderRadius: 9,
-      marginBottom: 10,
-      background: "#7FA39B1F",
-      border: "1px solid #7FA39B66",
-      color: C.grafito
-    }
-  }, /*#__PURE__*/React.createElement("b", null, "Vacaciones: "), vac.dias.length === 0 ? "ninguna este mes" : vac.dias.length + (vac.dias.length === 1 ? " día" : " días") + " este mes (" + vac.dias.join(", ") + ")", ". Hasta este mes: ", /*#__PURE__*/React.createElement("b", null, vac.acum + " de " + vac.total), ". En todo el año llevas " + vac.anio + " marcados", vac.anio < vac.total ? "; quedan " + (vac.total - vac.anio) + " por marcar." : vac.anio > vac.total ? ": pasas de " + vac.total + ", revisa el calendario." : ", no queda ninguno."), res.desfasePluses && /*#__PURE__*/React.createElement("div", {
+  }), vac && /*#__PURE__*/React.createElement(Mini, {
+    label: "Vacaciones del mes",
+    valor: vac.dias.length,
+    color: vac.dias.length > 0 ? C.grafito : C.gris
+  }), vac && /*#__PURE__*/React.createElement(Mini, {
+    label: "Vacaciones del año",
+    valor: vac.anio + " / " + vac.total,
+    color: vac.anio > vac.total ? C.rojo : C.grafito
+  }))), res.desfasePluses && /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: FS,
       fontSize: 11,
@@ -6051,7 +6047,7 @@ function App() {
       lineHeight: 1.5,
       color: C.grafito
     }
-  }, /*#__PURE__*/React.createElement("b", null, "Turnos reparados: "), avisoTurnos.join(", "), " no tenían duración guardada y contaban 0 horas. Se ha restaurado la de fábrica (M, T, N: 8 h; MT, TN: 12 h). Compruébalo en Ajustes, Horarios de los turnos."), /*#__PURE__*/React.createElement("button", {
+  }, /*#__PURE__*/React.createElement("b", null, "Turnos reparados: "), avisoTurnos.join(", "), " no tenían duración guardada y contaban 0 horas. Se ha restaurado la de fábrica (M, T, N: 8 h; MT, TN: 12 h). Compruébalo en Ajustes, Horarios de los turnos."), avisoTurnos && /*#__PURE__*/React.createElement("button", {
     onClick: () => setAvisoTurnos(null),
     style: {
       margin: "6px 14px 0",

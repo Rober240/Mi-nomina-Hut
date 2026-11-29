@@ -3,7 +3,7 @@
    Al publicar una versión nueva basta con cambiar CACHE: el navegador
    descarta la anterior y se queda con la nueva. */
 
-const CACHE = "minomina-v14-3";
+const CACHE = "minomina-v14-4";
 
 const ARCHIVOS = [
   "./",

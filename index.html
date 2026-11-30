@@ -408,7 +408,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.23 · noviembre 2026";
+const VERSION = "v15.24 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -845,6 +845,20 @@ function parametrosProvisionales(p, d) {
   prov.horaExtraValor = fAntes > 0 ? round2(p.horaExtraValor * valorHoraExtraFormula(prov) / fAntes) : p.horaExtraValor;
   delete prov.revisionDesde;
   return prov;
+}
+/* Ajustes personales que un año nuevo hereda del año guardado más cercano
+   (antes se creaba con los valores por defecto: con turnicidad aunque el
+   trabajador no la cobre, IRPF del 14 %…). Lo del convenio sale de la tabla. */
+const AJUSTES_PERSONALES = ["turnosRotativos", "pagasProrrateadas", "irpfPct", "plusesMesSiguiente", "horasExtraMesSiguiente", "complementoNombre", "complementoPactado", "precioGuardia"];
+function heredaPersonales(base, year, guardados) {
+  const anios = Object.keys(guardados || {}).map(Number).filter(y => y !== year && guardados[y]);
+  if (!anios.length) return base;
+  anios.sort((a, b) => Math.abs(a - year) - Math.abs(b - year) || b - a);
+  const ref = guardados[anios[0]];
+  AJUSTES_PERSONALES.forEach(k => {
+    if (ref[k] !== undefined) base[k] = ref[k];
+  });
+  return base;
 }
 function parametrosBase(year) {
   const t = TABLAS[year] || TABLAS[2026];
@@ -6411,11 +6425,11 @@ function App() {
   const setRevisionIPC = (campo, valor) => setParametros(prev => {
     const y0 = year - 1;
     const n = Object.assign({}, prev);
-    n[y0] = Object.assign({}, prev[y0] || parametrosBase(y0), {
+    n[y0] = Object.assign({}, prev[y0] || heredaPersonales(parametrosBase(y0), y0, prev), {
       [campo]: valor
     });
     if (campo !== "ipcDiferencia") return n;
-    if (!n[year]) n[year] = parametrosBase(year);
+    if (!n[year]) n[year] = heredaPersonales(parametrosBase(year), year, prev);
     Object.keys(n).map(Number).filter(y => y > y0 && TABLAS[y]).forEach(y => {
       const t = tablaRevisada(y, n);
       n[y] = Object.assign({}, n[y], {
@@ -6429,7 +6443,7 @@ function App() {
   const cambiarAnio = y => {
     setParametros(prev => {
       if (prev[y]) return prev;
-      const b = parametrosBase(y);
+      const b = heredaPersonales(parametrosBase(y), y, prev);
       const t = tablaRevisada(y, prev);
       if (t.factor !== 1) Object.assign(b, {
         salarioBase: t.salarioBase,

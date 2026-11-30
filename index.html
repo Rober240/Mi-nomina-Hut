@@ -408,7 +408,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.21 · noviembre 2026";
+const VERSION = "v15.22 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -766,11 +766,19 @@ function valorHoraExtraFormula(p) {
    IPC real y el 3 % ya aplicado. Esa diferencia se consolida: las tablas de
    los años siguientes se calculan sobre el salario revisado (decisión de
    Roberto, 30/11/2026; pendiente de confirmar con CCOO). */
+/* La diferencia se suma en puntos al 3 % sobre la misma base (salario del
+   año anterior): IPC 4,5 % = 3 % + 1,5 puntos → base × 1,045, no
+   base × 1,03 × 1,015. Respecto de la tabla provisional (×1,03), el
+   factor es (1,03 + d) / 1,03. */
+const SUBIDA_PACTADA = 0.03;
+function dEfectiva(puntos) {
+  return (puntos || 0) / 100 / (1 + SUBIDA_PACTADA);
+}
 function factorRevision(year, parametros) {
   let f = 1;
   for (let y = 2025; y < year; y++) {
     const d = parametros && parametros[y] && parametros[y].ipcDiferencia;
-    if (d > 0) f *= 1 + d / 100;
+    if (d > 0) f *= 1 + dEfectiva(d);
   }
   return f;
 }
@@ -796,7 +804,7 @@ function tablaRevisada(year, parametros) {
    septiembre tiene importe fijo en el art. 34.c y no se toca. Estimación:
    la cifra buena es la que salga de las tablas revisadas. */
 function atrasosIPC(anual, p, dFijo, hasta) {
-  const d = dFijo != null ? dFijo : (p.ipcDiferencia || 0) / 100;
+  const d = dFijo != null ? dFijo : dEfectiva(p.ipcDiferencia);
   const ult = hasta || 12;
   if (!(d > 0) || !anual) return null;
   const heAntes = valorHoraExtraFormula(p);
@@ -6733,7 +6741,7 @@ function App() {
      más la diferencia de los meses de este año ya cobrados. */
   const pc = useMemo(() => {
     if (!atrasosPrev || !(atrasosPrev.total > 0)) return p;
-    const d = atrasosPrev.diferencia / 100;
+    const d = dEfectiva(atrasosPrev.diferencia);
     const mp = atrasosPrev.mesPago;
     const base = Object.assign({}, p, {
       revisionDesde: { mes: mp, d },

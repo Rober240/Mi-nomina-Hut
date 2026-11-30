@@ -408,7 +408,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.19 · noviembre 2026";
+const VERSION = "v15.20 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -4007,8 +4007,8 @@ function TabParametros({
       marginBottom: 8,
       lineHeight: 1.45
     }
-  }, "Art. 38: se paga el 100 % de la diferencia entre el IPC real de " + year + " y el 3 % ya aplicado. Cuando se publique, apunta aquí la diferencia (si el IPC cierra en el 5 %, pon 2). Déjalo en 0 si el IPC no pasa del 3 %."), /*#__PURE__*/React.createElement(Campo, {
-    label: "Diferencia del IPC real sobre el 3 %",
+  }, "Art. 38: se paga el 100 % de la diferencia entre el IPC real de " + year + " y el 3 % ya aplicado. El IPC de " + year + " se conoce en enero de " + (year + 1) + ", así que el salario de " + year + " no cambia aquí: la diferencia se cobra como atrasos y sube las tablas desde la nómina que elijas de " + (year + 1) + ". Si el IPC cierra en el 5 %, pon 2. Déjalo en 0 si no pasa del 3 %." + (year >= 2028 ? " Ojo: " + (year + 1) + " ya queda fuera del convenio 2025-2028." : "")), /*#__PURE__*/React.createElement(Campo, {
+    label: "Diferencia del IPC real de " + year + " sobre el 3 % (se aplica en " + (year + 1) + ")",
     valor: params.ipcDiferencia || 0,
     onChange: v => setRevisionIPC("ipcDiferencia", v),
     suffix: "puntos"

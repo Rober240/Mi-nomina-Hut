@@ -408,7 +408,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.17 · noviembre 2026";
+const VERSION = "v15.18 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -745,12 +745,86 @@ const TABLAS = {
   }
 };
 const ANIOS = [2025, 2026, 2027, 2028, 2029];
+/* Plus de actividad del Acuerdo JAL (cláusula 2): 165,05 € en 2025,
+   revalorizable cada año con el mismo porcentaje que el plus de actividad
+   de las tablas del convenio. 2026: 165,05 × 123,98 / 120,37 = 170,00 €. */
+const PA_JAL_2025 = 165.05;
+function plusActividadJAL(paTablaAnio) {
+  return round2(PA_JAL_2025 * paTablaAnio / TABLAS[2025].plusActividadTabla);
+}
+/* Hora extraordinaria (Acuerdo JAL, cláusula 3, fórmula del art. 28 con la
+   turnicidad para todos): (salario base × 14 + plus de actividad anual +
+   antigüedad consolidada + paga de septiembre + incentivos + turnicidad
+   anual) / jornada anual × 1,25. Antigüedad e incentivos van a 0.
+   Con 2025 (jornada 1.760 h) da 17,34 €; con 2026 (1.756 h), 17,94 €. */
+function valorHoraExtraFormula(p) {
+  const sb = p.salarioBase || 0;
+  const tur = (p.turnicidadPct != null ? p.turnicidadPct : 12) / 100;
+  return (sb * 14 + (p.plusActividad || 0) * 12 + (p.pagaSeptiembre || 0) + sb * tur * 12) / (p.jornadaAnual || 1756) * 1.25;
+}
+/* Revisión por IPC (art. 38): en cada año se apunta la diferencia entre el
+   IPC real y el 3 % ya aplicado. Esa diferencia se consolida: las tablas de
+   los años siguientes se calculan sobre el salario revisado (decisión de
+   Roberto, 30/11/2026; pendiente de confirmar con CCOO). */
+function factorRevision(year, parametros) {
+  let f = 1;
+  for (let y = 2025; y < year; y++) {
+    const d = parametros && parametros[y] && parametros[y].ipcDiferencia;
+    if (d > 0) f *= 1 + d / 100;
+  }
+  return f;
+}
+function tablaRevisada(year, parametros) {
+  const t = TABLAS[year] || TABLAS[2026];
+  const f = factorRevision(year, parametros);
+  const salarioBase = round2(t.salarioBase * f);
+  const paTabla = round2(t.plusActividadTabla * f);
+  const plusActividad = plusActividadJAL(paTabla);
+  const horaExtraValor = f === 1 ? t.horaExtraValor : round2(valorHoraExtraFormula({
+    salarioBase,
+    plusActividad,
+    pagaSeptiembre: t.pagaSeptiembre,
+    jornadaAnual: 1756,
+    turnicidadPct: 12
+  }));
+  return { salarioBase, plusActividadTabla: paTabla, plusActividad, horaExtraValor, factor: f };
+}
+/* Atrasos de un año por la revisión del IPC: la diferencia aplicada a lo
+   que depende del salario base (salario, pagas de julio y diciembre,
+   turnicidad, nocturnidad, domingos, festivos y su promedio de vacaciones),
+   al plus de actividad y a las horas extra (por la fórmula). La paga de
+   septiembre tiene importe fijo en el art. 34.c y no se toca. Estimación:
+   la cifra buena es la que salga de las tablas revisadas. */
+function atrasosIPC(anual, p) {
+  const d = (p.ipcDiferencia || 0) / 100;
+  if (!(d > 0) || !anual) return null;
+  const heAntes = valorHoraExtraFormula(p);
+  const heDespues = valorHoraExtraFormula(Object.assign({}, p, {
+    salarioBase: p.salarioBase * (1 + d),
+    plusActividad: p.plusActividad * (1 + d)
+  }));
+  const ratioHE = heAntes > 0 ? heDespues / heAntes : 1;
+  const prorr = !!p.pagasProrrateadas;
+  const porMes = anual.meses.map(r => {
+    let a = d * (r.impSalarioBase + r.impActividad + r.impTurnicidad + r.impNocturnidad + r.impDomingo + r.impFestivo + r.impLiquidacionVac) + r.impHorasExtra * (ratioHE - 1);
+    if (prorr) a += d * 2 * p.salarioBase / 12;else if (r.mes === 7 || r.mes === 12) a += d * p.salarioBase;
+    return a;
+  });
+  const suma = (a, b) => porMes.slice(a, b).reduce((x, y) => x + y, 0);
+  return {
+    diferencia: p.ipcDiferencia,
+    total: round2(suma(0, 12)),
+    eneSep: round2(suma(0, 9)),
+    octDic: round2(suma(9, 12)),
+    mesPago: p.atrasosMes || 3
+  };
+}
 function parametrosBase(year) {
   const t = TABLAS[year] || TABLAS[2026];
   return {
     salarioBase: t.salarioBase,
-    plusActividad: 170.00,
-    // consolidado del Acuerdo JAL de 5/3/2026
+    // Acuerdo JAL, cláusula 2: 165,05 € en 2025, sube con la tabla
+    plusActividad: plusActividadJAL(t.plusActividadTabla),
     pagaSeptiembre: t.pagaSeptiembre,
     horaExtraValor: t.horaExtraValor,
     jornadaAnual: 1756,
@@ -1140,6 +1214,10 @@ function calcularMes(year, mes, cuadranteMes, turnos, p, horaExtraAbonada, inclu
      Es salario ordinario del mes: cotiza a la Seguridad Social y tributa por IRPF,
      a diferencia de las pagas extraordinarias. */
   const impLiquidacionVac = liquidacionVac || 0;
+  /* Atrasos de la revisión por IPC del año anterior (art. 38), en el mes
+     que se indique. Se tratan como salario del mes: cotizan y tributan. */
+  const impAtrasosIPC = p.atrasoIPC && p.atrasoIPC.mes === mes ? p.atrasoIPC.importe || 0 : 0;
+  const anioAtrasosIPC = impAtrasosIPC > 0 ? p.atrasoIPC.anio : null;
 
   /* Prorrata de las tres pagas. Verificado contra la nómina de julio de 2026
      (310,27 €). Se usa de dos maneras según el régimen:
@@ -1154,7 +1232,7 @@ function calcularMes(year, mes, cuadranteMes, turnos, p, horaExtraAbonada, inclu
   const prorrataPagas = (2 * p.salarioBase + p.pagaSeptiembre) / 12;
   const prorrateo = !!p.pagasProrrateadas;
   const impProrrataPagas = prorrateo ? prorrataPagas : 0;
-  const brutoOrdinario = impSalarioBase + impActividad + impComplemento + impTurnicidad + impNocturnidad + impDomingo + impFestivo + impGuardias + impHorasExtra + impLiquidacionVac + impProrrataPagas;
+  const brutoOrdinario = impSalarioBase + impActividad + impComplemento + impTurnicidad + impNocturnidad + impDomingo + impFestivo + impGuardias + impHorasExtra + impLiquidacionVac + impAtrasosIPC + impProrrataPagas;
 
   /* Paga extraordinaria del mes. Con las pagas prorrateadas no hay pago
      único que sumar: ya va repartido en los doce meses. */
@@ -1206,6 +1284,8 @@ function calcularMes(year, mes, cuadranteMes, turnos, p, horaExtraAbonada, inclu
     desfaseHE,
     mesOrigenHE,
     impLiquidacionVac,
+    impAtrasosIPC,
+    anioAtrasosIPC,
     impProrrataPagas,
     prorrateoPagas: prorrateo,
     brutoOrdinario,
@@ -3479,6 +3559,7 @@ function construirInforme(tipo, ctx) {
     if (r.impGuardias > 0) dev.push(["Guardias", r.impGuardias, "eur", r.guardiasCobradas + " × " + fmtEUR(p.precioGuardia) + " · hechas el mes anterior"]);
     if (r.impHorasExtra > 0) dev.push(["Horas extraordinarias", r.impHorasExtra, "eur", r.mesOrigenHE ? "Hechas en " + etiquetaMes(r.mesOrigenHE) : ""]);
     if (r.impLiquidacionVac > 0) dev.push(["Pluses variables de vacaciones", r.impLiquidacionVac, "eur", "Promedio sept-ago · Acuerdo JAL, cláusula 4"]);
+    if (r.impAtrasosIPC > 0) dev.push(["Atrasos revisión IPC " + r.anioAtrasosIPC, r.impAtrasosIPC, "eur", "Art. 38 del convenio · estimación"]);
     if (r.impProrrataPagas > 0) dev.push(["Prorrata de pagas extra", r.impProrrataPagas, "eur", "Un doceavo de las tres pagas"]);
     if (r.impPagaExtra > 0) dev.push([nombrePagaMes(m), r.impPagaExtra, "eur"]);
     dev.push(["TOTAL BRUTO", r.bruto, "eur", "", true]);
@@ -3700,6 +3781,9 @@ function TabParametros({
   onAddFestivo,
   onRemoveFestivo,
   onCargarTabla,
+  atrasosEste,
+  setRevisionIPC,
+  paramsSiguiente,
   onExportar,
   onImportar,
   avisoBackup,
@@ -3866,7 +3950,7 @@ function TabParametros({
     valor: params.plusActividad,
     onChange: v => setField("plusActividad", v),
     suffix: "€/mes",
-    nota: "170 € consolidados del Acuerdo de 5/3/2026. El Acuerdo no dice que se revalorice, por eso no sube solo. La tabla del convenio para " + year + " marca " + fmtEUR(tabla ? tabla.plusActividadTabla : 0) + "."
+    nota: "Acuerdo JAL, cláusula 2: 165,05 € en 2025, consolidados, y cada año suben el mismo porcentaje que el plus de actividad de las tablas del convenio (" + fmtEUR(tabla ? tabla.plusActividadTabla : 0) + " en la tabla de " + year + ")."
   }), /*#__PURE__*/React.createElement(Campo, {
     label: "Paga de septiembre",
     valor: params.pagaSeptiembre,
@@ -3878,8 +3962,92 @@ function TabParametros({
     valor: params.horaExtraValor,
     onChange: v => setField("horaExtraValor", v),
     suffix: "€/h",
-    nota: "Art. 28 del convenio y cláusula 3 del Acuerdo."
+    nota: "Acuerdo JAL, cláusula 3 (fórmula del art. 28 con la turnicidad para todos): (salario base × 14 + plus de actividad × 12 + paga de septiembre + turnicidad × 12) / " + fmtNum(params.jornadaAnual, 0) + " h × 1,25. Con los datos de arriba sale " + fmtEUR(valorHoraExtraFormula(params)) + "/h. Sin antigüedad consolidada ni incentivos."
   }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 12,
+      fontWeight: 700,
+      color: C.grafito,
+      margin: "14px 0 4px"
+    }
+  }, "Revisión por IPC de " + year), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 11,
+      color: C.gris,
+      marginBottom: 8,
+      lineHeight: 1.45
+    }
+  }, "Art. 38: se paga el 100 % de la diferencia entre el IPC real de " + year + " y el 3 % ya aplicado. Cuando se publique, apunta aquí la diferencia (si el IPC cierra en el 5 %, pon 2). Déjalo en 0 si el IPC no pasa del 3 %."), /*#__PURE__*/React.createElement(Campo, {
+    label: "Diferencia del IPC real sobre el 3 %",
+    valor: params.ipcDiferencia || 0,
+    onChange: v => setRevisionIPC("ipcDiferencia", v),
+    suffix: "puntos"
+  }), atrasosEste && /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: C.arena,
+      border: "1px solid " + C.arena2,
+      borderRadius: 8,
+      padding: "10px 11px",
+      marginBottom: 10,
+      fontFamily: FS,
+      fontSize: 12,
+      color: C.grafito,
+      lineHeight: 1.5
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      fontWeight: 700
+    }
+  }, /*#__PURE__*/React.createElement("span", null, "Atrasos de " + year + " (bruto)"), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: FM
+    }
+  }, fmtEUR(atrasosEste.total))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: C.gris
+    }
+  }, "Nóminas de enero a septiembre: " + fmtEUR(atrasosEste.eneSep) + " · de octubre a diciembre: " + fmtEUR(atrasosEste.octDic) + "."), /*#__PURE__*/React.createElement("label", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8,
+      marginTop: 8,
+      fontSize: 12
+    }
+  }, "Se cobran en la nómina de", /*#__PURE__*/React.createElement("select", {
+    value: params.atrasosMes || 3,
+    onChange: e => setRevisionIPC("atrasosMes", Number(e.target.value)),
+    style: {
+      minHeight: 40,
+      padding: "6px 8px",
+      borderRadius: 8,
+      border: "1px solid " + C.arena2,
+      background: "#fff",
+      fontFamily: FS,
+      fontSize: 14
+    }
+  }, MESES.map((n, i) => /*#__PURE__*/React.createElement("option", {
+    key: i,
+    value: i + 1
+  }, n + " " + (year + 1))))), paramsSiguiente && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: C.gris,
+      marginTop: 8
+    }
+  }, "Tablas de " + (year + 1) + " recalculadas sobre el salario revisado: salario base " + fmtEUR(paramsSiguiente.salarioBase) + ", plus de actividad " + fmtEUR(paramsSiguiente.plusActividad) + ", hora extra " + fmtEUR(paramsSiguiente.horaExtraValor) + "/h."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: C.gris,
+      marginTop: 6
+    }
+  }, "Estimación sobre lo que has cobrado según la app. La paga de septiembre no cambia (importe fijo del art. 34.c). La cifra buena será la de las tablas revisadas.")), /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: FS,
       fontSize: 12,
@@ -5041,6 +5209,10 @@ function TabMes({
     label: "Horas extraordinarias",
     value: fmtEUR(res.impHorasExtra),
     nota: res.desfaseHE && res.mesOrigenHE ? "Realizadas en " + etiquetaMes(res.mesOrigenHE) : undefined
+  }), res.impAtrasosIPC > 0 && /*#__PURE__*/React.createElement(Row, {
+    label: "Atrasos revisión IPC " + res.anioAtrasosIPC,
+    value: fmtEUR(res.impAtrasosIPC),
+    nota: "Art. 38 del convenio · estimación hasta que salgan las tablas revisadas"
   }), res.impLiquidacionVac > 0 && /*#__PURE__*/React.createElement(Row, {
     label: "Pluses variables de vacaciones",
     value: fmtEUR(res.impLiquidacionVac),
@@ -6199,10 +6371,39 @@ function App() {
       [campo]: valor
     })
   }));
+  /* Diferencia del IPC de este año: se guarda y se recalculan las tablas de
+     los años siguientes (salario base, plus de actividad y hora extra). */
+  const setRevisionIPC = (campo, valor) => setParametros(prev => {
+    const n = Object.assign({}, prev);
+    n[year] = Object.assign({}, prev[year] || parametrosBase(year), {
+      [campo]: valor
+    });
+    if (campo !== "ipcDiferencia") return n;
+    if (!n[year + 1] && TABLAS[year + 1]) n[year + 1] = parametrosBase(year + 1);
+    Object.keys(n).map(Number).filter(y => y > year && TABLAS[y]).forEach(y => {
+      const t = tablaRevisada(y, n);
+      n[y] = Object.assign({}, n[y], {
+        salarioBase: t.salarioBase,
+        plusActividad: t.plusActividad,
+        horaExtraValor: t.horaExtraValor
+      });
+    });
+    return n;
+  });
   const cambiarAnio = y => {
-    setParametros(prev => prev[y] ? prev : Object.assign({}, prev, {
-      [y]: parametrosBase(y)
-    }));
+    setParametros(prev => {
+      if (prev[y]) return prev;
+      const b = parametrosBase(y);
+      const t = tablaRevisada(y, prev);
+      if (t.factor !== 1) Object.assign(b, {
+        salarioBase: t.salarioBase,
+        plusActividad: t.plusActividad,
+        horaExtraValor: t.horaExtraValor
+      });
+      return Object.assign({}, prev, {
+        [y]: b
+      });
+    });
     setCuadrante(prev => prev[y] ? prev : Object.assign({}, prev, {
       [y]: {}
     }));
@@ -6217,14 +6418,18 @@ function App() {
   const cargarTabla = () => {
     const t = TABLAS[year];
     if (!t) return;
-    setParametros(prev => Object.assign({}, prev, {
-      [year]: Object.assign({}, prev[year] || parametrosBase(year), {
-        salarioBase: t.salarioBase,
-        pagaSeptiembre: t.pagaSeptiembre,
-        horaExtraValor: t.horaExtraValor,
-        meiPct: t.meiPct
-      })
-    }));
+    setParametros(prev => {
+      const r = tablaRevisada(year, prev);
+      return Object.assign({}, prev, {
+        [year]: Object.assign({}, prev[year] || parametrosBase(year), {
+          salarioBase: r.salarioBase,
+          plusActividad: r.plusActividad,
+          pagaSeptiembre: t.pagaSeptiembre,
+          horaExtraValor: r.horaExtraValor,
+          meiPct: t.meiPct
+        })
+      });
+    });
   };
   const cambiarDia = (m, d, cod) => setCuadrante(prev => {
     const yr = Object.assign({}, prev[year] || {});
@@ -6480,8 +6685,30 @@ function App() {
   const liquidacion = useMemo(() => calcularLiquidacionVacaciones(year, cuadrante, turnos, parametros, parametrosBase, ajustesLiq, criterioLiq), [year, cuadrante, turnos, parametros, ajustesLiq, criterioLiq]);
   const incluirLiq = !!liqActiva[year];
   const impLiq = incluirLiq ? liquidacion.promedio : 0;
-  const anual = useMemo(() => calcularAnual(year, cuad, turnos, p, heImportes, pagasAnio, impLiq, previoDe), [year, cuad, turnos, p, heImportes, pagasAnio, impLiq, previoDe]);
-  const resMes = useMemo(() => calcularMes(year, mes, cuad[mes], turnos, p, heImportes[mes] || 0, !!pagasAnio[mes], mes === 8 ? impLiq : 0, previoDe(year, mes)), [year, mes, cuad, turnos, p, heImportes, pagasAnio, impLiq, previoDe]);
+  /* Atrasos de la revisión por IPC de un año (art. 38). Se calculan con el
+     año entero tal como se cobró y se pagan en el mes elegido del siguiente. */
+  const atrasosDe = useCallback(y => {
+    const par = parametros[y];
+    if (!par || !(par.ipcDiferencia > 0)) return null;
+    const heI = {};
+    for (let m = 1; m <= 12; m++) heI[m] = importeHE((horasExtra[y] || {})[m], par.horaExtraValor);
+    const liqY = liqActiva[y] ? calcularLiquidacionVacaciones(y, cuadrante, turnos, parametros, parametrosBase, ajustesLiq, criterioLiq).promedio : 0;
+    const an = calcularAnual(y, cuadrante[y] || {}, turnos, par, heI, pagasEnMes[y] || {}, liqY, previoDe);
+    const a = atrasosIPC(an, par);
+    if (a) a.anio = y;
+    return a;
+  }, [parametros, horasExtra, liqActiva, cuadrante, turnos, ajustesLiq, criterioLiq, pagasEnMes, previoDe]);
+  const atrasosPrev = useMemo(() => atrasosDe(year - 1), [atrasosDe, year]);
+  const atrasosEste = useMemo(() => atrasosDe(year), [atrasosDe, year]);
+  const pc = useMemo(() => atrasosPrev && atrasosPrev.total > 0 ? Object.assign({}, p, {
+    atrasoIPC: {
+      mes: atrasosPrev.mesPago,
+      importe: atrasosPrev.total,
+      anio: year - 1
+    }
+  }) : p, [p, atrasosPrev, year]);
+  const anual = useMemo(() => calcularAnual(year, cuad, turnos, pc, heImportes, pagasAnio, impLiq, previoDe), [year, cuad, turnos, pc, heImportes, pagasAnio, impLiq, previoDe]);
+  const resMes = useMemo(() => calcularMes(year, mes, cuad[mes], turnos, pc, heImportes[mes] || 0, !!pagasAnio[mes], mes === 8 ? impLiq : 0, previoDe(year, mes)), [year, mes, cuad, turnos, pc, heImportes, pagasAnio, impLiq, previoDe]);
   /* Lo que genera este mes y se cobrará en la nómina del siguiente:
      nocturnidad, domingos, festivos y horas extra. Se valora con los
      parámetros del año en que se paga (diciembre cobra en enero). */
@@ -6548,7 +6775,7 @@ function App() {
     const fila = (l, v, n) => "<tr><td>" + l + (n ? "<br><span style='font-size:9px;color:#6B7280'>" + n + "</span>" : "") + "</td><td class='r'>" + v + "</td></tr>";
     let cuerpo = "";
     if (ambito === "mes") {
-      cuerpo = "<h1>Nómina estimada · " + MESES[mes - 1] + " " + year + "</h1>" + "<div class='sub'>Oficial de 1ª · Mantenimiento SC HUT · Convenio del Metal de Toledo</div>" + "<h2>Jornada</h2><table>" + fila("Días trabajados", resMes.diasTrabajados) + fila("Horas trabajadas", fmtH(resMes.horasTrabajadas)) + fila("Horas nocturnas", fmtH(resMes.horasNocturnasTrab)) + fila("Horas en domingo", fmtH(resMes.horasDomingoTrab)) + fila("Horas en festivo", fmtH(resMes.horasFestivoTrab)) + "</table>" + "<h2>Devengos</h2><table>" + fila("Salario base", fmtEUR(resMes.impSalarioBase)) + fila("Plus de actividad", fmtEUR(resMes.impActividad)) + fila("Plus de turnicidad", fmtEUR(resMes.impTurnicidad)) + fila("Plus de nocturnidad", fmtEUR(resMes.impNocturnidad), resMes.desfasePluses ? "Horas de " + etiquetaMes(resMes.mesOrigen) : "") + fila("Plus de domingos", fmtEUR(resMes.impDomingo), resMes.desfasePluses ? "Horas de " + etiquetaMes(resMes.mesOrigen) : "") + fila("Plus de festivos", fmtEUR(resMes.impFestivo), resMes.desfasePluses ? "Horas de " + etiquetaMes(resMes.mesOrigen) : "") + (resMes.impHorasExtra > 0 ? fila("Horas extraordinarias", fmtEUR(resMes.impHorasExtra)) : "") + (resMes.impLiquidacionVac > 0 ? fila("Pluses variables de vacaciones", fmtEUR(resMes.impLiquidacionVac), "Promedio sept-ago · Acuerdo JAL, cláusula 4") : "") + (resMes.impProrrataPagas > 0 ? fila("Prorrata de pagas extra", fmtEUR(resMes.impProrrataPagas), "Un doceavo de las tres pagas") : "") + (resMes.impPagaExtra > 0 ? fila(nombrePagaMes(mes), fmtEUR(resMes.impPagaExtra)) : "") + "<tr class='tot'><td>TOTAL BRUTO</td><td class='r'>" + fmtEUR(resMes.bruto) + "</td></tr></table>" + "<h2>Deducciones</h2><table>" + fila("Base de cotización", fmtEUR(resMes.baseCotizacion), resMes.prorrateoPagas ? "Igual al bruto: la prorrata ya va dentro" : resMes.impPagaExtra > 0 ? "Bruto sin la paga + prorrata. La paga no cotiza" : "Bruto + prorrata de pagas") + fila("Contingencias comunes " + p.contingenciasComunesPct + "%", "− " + fmtEUR(resMes.dContingencias)) + fila("MEI " + p.meiPct + "%", "− " + fmtEUR(resMes.dMei)) + fila("Desempleo y F.P. " + p.desempleoFogasaFpPct + "%", "− " + fmtEUR(resMes.dDesempleo)) + (resMes.dHorasExtraCot > 0 ? fila("Cotización horas extra " + resMes.heCotPct + "%", "− " + fmtEUR(resMes.dHorasExtraCot)) : "") + fila("IRPF " + p.irpfPct + "%", "− " + fmtEUR(resMes.dIrpf)) + "<tr class='tot'><td>LÍQUIDO ESTIMADO</td><td class='r'>" + fmtEUR(resMes.liquido) + "</td></tr></table>" + (ing[mes] > 0 || nom[mes] > 0 ? "<h2>Contraste con la nómina y el banco</h2><table>" + (nom[mes] > 0 ? fila("Líquido de la nómina", fmtEUR(nom[mes])) : "") + (ing[mes] > 0 ? fila("Ingresado en el banco", fmtEUR(ing[mes])) : "") + contrasteNomina(resMes.liquido, nom[mes], ing[mes]).lineas.map(x => fila(x.titulo, x.ok ? "✓" : "✗")).join("") + "</table>" : "");
+      cuerpo = "<h1>Nómina estimada · " + MESES[mes - 1] + " " + year + "</h1>" + "<div class='sub'>Oficial de 1ª · Mantenimiento SC HUT · Convenio del Metal de Toledo</div>" + "<h2>Jornada</h2><table>" + fila("Días trabajados", resMes.diasTrabajados) + fila("Horas trabajadas", fmtH(resMes.horasTrabajadas)) + fila("Horas nocturnas", fmtH(resMes.horasNocturnasTrab)) + fila("Horas en domingo", fmtH(resMes.horasDomingoTrab)) + fila("Horas en festivo", fmtH(resMes.horasFestivoTrab)) + "</table>" + "<h2>Devengos</h2><table>" + fila("Salario base", fmtEUR(resMes.impSalarioBase)) + fila("Plus de actividad", fmtEUR(resMes.impActividad)) + fila("Plus de turnicidad", fmtEUR(resMes.impTurnicidad)) + fila("Plus de nocturnidad", fmtEUR(resMes.impNocturnidad), resMes.desfasePluses ? "Horas de " + etiquetaMes(resMes.mesOrigen) : "") + fila("Plus de domingos", fmtEUR(resMes.impDomingo), resMes.desfasePluses ? "Horas de " + etiquetaMes(resMes.mesOrigen) : "") + fila("Plus de festivos", fmtEUR(resMes.impFestivo), resMes.desfasePluses ? "Horas de " + etiquetaMes(resMes.mesOrigen) : "") + (resMes.impHorasExtra > 0 ? fila("Horas extraordinarias", fmtEUR(resMes.impHorasExtra)) : "") + (resMes.impLiquidacionVac > 0 ? fila("Pluses variables de vacaciones", fmtEUR(resMes.impLiquidacionVac), "Promedio sept-ago · Acuerdo JAL, cláusula 4") : "") + (resMes.impAtrasosIPC > 0 ? fila("Atrasos revisión IPC " + resMes.anioAtrasosIPC, fmtEUR(resMes.impAtrasosIPC), "Art. 38 del convenio · estimación") : "") + (resMes.impProrrataPagas > 0 ? fila("Prorrata de pagas extra", fmtEUR(resMes.impProrrataPagas), "Un doceavo de las tres pagas") : "") + (resMes.impPagaExtra > 0 ? fila(nombrePagaMes(mes), fmtEUR(resMes.impPagaExtra)) : "") + "<tr class='tot'><td>TOTAL BRUTO</td><td class='r'>" + fmtEUR(resMes.bruto) + "</td></tr></table>" + "<h2>Deducciones</h2><table>" + fila("Base de cotización", fmtEUR(resMes.baseCotizacion), resMes.prorrateoPagas ? "Igual al bruto: la prorrata ya va dentro" : resMes.impPagaExtra > 0 ? "Bruto sin la paga + prorrata. La paga no cotiza" : "Bruto + prorrata de pagas") + fila("Contingencias comunes " + p.contingenciasComunesPct + "%", "− " + fmtEUR(resMes.dContingencias)) + fila("MEI " + p.meiPct + "%", "− " + fmtEUR(resMes.dMei)) + fila("Desempleo y F.P. " + p.desempleoFogasaFpPct + "%", "− " + fmtEUR(resMes.dDesempleo)) + (resMes.dHorasExtraCot > 0 ? fila("Cotización horas extra " + resMes.heCotPct + "%", "− " + fmtEUR(resMes.dHorasExtraCot)) : "") + fila("IRPF " + p.irpfPct + "%", "− " + fmtEUR(resMes.dIrpf)) + "<tr class='tot'><td>LÍQUIDO ESTIMADO</td><td class='r'>" + fmtEUR(resMes.liquido) + "</td></tr></table>" + (ing[mes] > 0 || nom[mes] > 0 ? "<h2>Contraste con la nómina y el banco</h2><table>" + (nom[mes] > 0 ? fila("Líquido de la nómina", fmtEUR(nom[mes])) : "") + (ing[mes] > 0 ? fila("Ingresado en el banco", fmtEUR(ing[mes])) : "") + contrasteNomina(resMes.liquido, nom[mes], ing[mes]).lineas.map(x => fila(x.titulo, x.ok ? "✓" : "✗")).join("") + "</table>" : "");
     } else {
       let filas = "";
       anual.meses.forEach((m2, i) => {
@@ -6859,6 +7086,9 @@ function App() {
     onAddFestivo: addFestivo,
     onRemoveFestivo: removeFestivo,
     onCargarTabla: cargarTabla,
+    atrasosEste: atrasosEste,
+    setRevisionIPC: setRevisionIPC,
+    paramsSiguiente: parametros[year + 1] || null,
     onExportar: exportarBackup,
     onImportar: importarBackup,
     avisoBackup: avisoBackup,

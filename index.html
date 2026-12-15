@@ -408,7 +408,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.31 · diciembre 2026";
+const VERSION = "v15.32 · diciembre 2026";
 /* Novedades: la primera entrada es la de la versión actual. Se muestran una
    vez en la pantalla principal después de actualizar. Añadir una línea en
    cada versión que interese contar a los compañeros. */
@@ -417,6 +417,11 @@ const VERSION = "v15.31 · diciembre 2026";
    fecha en formato AAAA-MM-DD. */
 const DIAS_NOVEDADES = 15;
 const NOVEDADES = [{
+  v: "v15.32",
+  fecha: "2026-12-15",
+  cortos: ["Elegir grupo al entrar"],
+  cambios: ["Al entrar, la pantalla principal te pide tu grupo o puesto de 2027 y carga tus turnos de una vez. Se puede cambiar después en Turnos."]
+}, {
   v: "v15.31",
   fecha: "2026-12-15",
   cortos: ["Novedades durante 15 días"],
@@ -429,8 +434,8 @@ const NOVEDADES = [{
 }, {
   v: "v15.29",
   fecha: "2026-12-15",
-  cortos: ["Cuadrante 2027 por grupo", "Tamaño de letra", "Aviso de versión nueva"],
-  cambios: ["Cuadrante 2027 por grupo: en Turnos eliges tu grupo o puesto y se rellena todo el año. Después mete tus vacaciones y días de exceso.", "Tamaño de letra: en Ajustes puedes elegir Grande o Muy grande. También se puede ampliar con dos dedos.", "Aviso de versión nueva: cuando haya una actualización lo verás en la portada y en la pantalla principal."]
+  cortos: ["Cuadrante 2027 por grupo", "Ajustes de visualización", "Aviso de versión nueva"],
+  cambios: ["Cuadrante 2027 por grupo: en Turnos eliges tu grupo o puesto y se rellena todo el año. Después mete tus vacaciones y días de exceso.", "Ajustes de visualización: en Ajustes puedes poner la letra Grande o Muy grande. También se puede ampliar con dos dedos.", "Aviso de versión nueva: cuando haya una actualización lo verás en la portada y en la pantalla principal."]
 }];
 function novedadesVigentes() {
   const hoy = new Date();
@@ -6565,6 +6570,87 @@ function AvisoVersion({
     onClick: cerrar
   }, "Entendido")));
 }
+/* Tarjeta de la pantalla principal para elegir el grupo de 2027 hasta que
+   se elija uno o se pulse "Ahora no". */
+function ElegirGrupo2027({
+  onCargar,
+  onOcultar
+}) {
+  const [fila, setFila] = useState(2);
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "#fff",
+      border: "2px solid " + C.terracota,
+      borderRadius: 10,
+      padding: "12px 13px",
+      margin: "12px 14px 0",
+      fontFamily: FS,
+      color: C.grafito
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontWeight: 700,
+      fontSize: 14,
+      marginBottom: 4
+    }
+  }, "Elige tu grupo o puesto de 2027"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: C.gris,
+      lineHeight: 1.45,
+      marginBottom: 8
+    }
+  }, "Se cargan todos tus turnos de 2027 del cuadrante teórico de Clece (sin firmar). Luego solo tienes que meter tus vacaciones y días de exceso."), /*#__PURE__*/React.createElement("select", {
+    value: fila,
+    onChange: e => setFila(Number(e.target.value)),
+    style: {
+      width: "100%",
+      minHeight: 44,
+      padding: "8px 10px",
+      borderRadius: 8,
+      border: "1px solid " + C.arena2,
+      background: "#fff",
+      fontFamily: FS,
+      fontSize: 15,
+      color: C.grafito,
+      marginBottom: 8
+    }
+  }, /*#__PURE__*/React.createElement("optgroup", {
+    label: "Rotativos (con fines de semana)"
+  }, CUADRANTE_2027.filter(r => r.t === "rotativo").map(r => /*#__PURE__*/React.createElement("option", {
+    key: r.f,
+    value: r.f
+  }, r.n))), /*#__PURE__*/React.createElement("optgroup", {
+    label: "Lunes a viernes"
+  }, CUADRANTE_2027.filter(r => r.t !== "rotativo").map(r => /*#__PURE__*/React.createElement("option", {
+    key: r.f,
+    value: r.f
+  }, r.n)))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 2
+    }
+  }, /*#__PURE__*/React.createElement(Boton, {
+    ancho: true,
+    onClick: () => {
+      const r = CUADRANTE_2027.find(x => x.f === fila);
+      if (!window.confirm("Se cargarán los turnos de 2027 de «" + r.n + "». Se conservan las vacaciones y los días de exceso que ya tengas. ¿Continuar?")) return;
+      onCargar(fila);
+    }
+  }, "Cargar mis turnos")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1
+    }
+  }, /*#__PURE__*/React.createElement(Boton, {
+    ancho: true,
+    secundario: true,
+    onClick: onOcultar
+  }, "Ahora no"))));
+}
 /* Cuadrante teórico de Clece para 2027 (entregado a la RLT, sin firmar).
    Una entrada por fila del Excel, sin nombres. Un carácter por día:
    . = D (libre), M, T, N, m = MT, n = TN. */
@@ -7419,7 +7505,15 @@ function App() {
     }
   }, "Cerrar aviso"), /*#__PURE__*/React.createElement(PanelAvisos, {
     avisos: avisos
-  }), /*#__PURE__*/React.createElement(AvisoVersion, null), /*#__PURE__*/React.createElement("div", {
+  }), /*#__PURE__*/React.createElement(AvisoVersion, null), tab === "mes" && !perfil.puesto2027 && !perfil.ocultarGrupo27 && /*#__PURE__*/React.createElement(ElegirGrupo2027, {
+    onCargar: f => {
+      cargarCuadrante2027(f);
+      cambiarAnio(2027);
+    },
+    onOcultar: () => setPerfil(prev => Object.assign({}, prev, {
+      ocultarGrupo27: true
+    }))
+  }), /*#__PURE__*/React.createElement("div", {
     style: {
       padding: 14
     }

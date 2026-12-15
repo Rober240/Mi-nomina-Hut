@@ -408,16 +408,42 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.30 · diciembre 2026";
+const VERSION = "v15.31 · diciembre 2026";
 /* Novedades: la primera entrada es la de la versión actual. Se muestran una
    vez en la pantalla principal después de actualizar. Añadir una línea en
    cada versión que interese contar a los compañeros. */
+/* Novedades: la más reciente primero. Se muestran las publicadas en los
+   últimos DIAS_NOVEDADES días; las nuevas se añaden arriba y se acumulan.
+   fecha en formato AAAA-MM-DD. */
+const DIAS_NOVEDADES = 15;
 const NOVEDADES = [{
+  v: "v15.31",
+  fecha: "2026-12-15",
+  cortos: ["Novedades durante 15 días"],
+  cambios: ["Las novedades se quedan a la vista 15 días y se van sumando las de cada actualización."]
+}, {
+  v: "v15.30",
+  fecha: "2026-12-15",
+  cortos: ["Cuadrante con líneas"],
+  cambios: ["Informe Cuadrante del año: líneas entre casillas y la columna del mes fija al desplazar la tabla."]
+}, {
   v: "v15.29",
-  fecha: "15/12/2026",
+  fecha: "2026-12-15",
   cortos: ["Cuadrante 2027 por grupo", "Tamaño de letra", "Aviso de versión nueva"],
   cambios: ["Cuadrante 2027 por grupo: en Turnos eliges tu grupo o puesto y se rellena todo el año. Después mete tus vacaciones y días de exceso.", "Tamaño de letra: en Ajustes puedes elegir Grande o Muy grande. También se puede ampliar con dos dedos.", "Aviso de versión nueva: cuando haya una actualización lo verás en la portada y en la pantalla principal."]
 }];
+function novedadesVigentes() {
+  const hoy = new Date();
+  hoy.setHours(0, 0, 0, 0);
+  return NOVEDADES.filter(n => {
+    const f = new Date(n.fecha + "T00:00:00");
+    return (hoy - f) / 86400000 <= DIAS_NOVEDADES;
+  });
+}
+function fechaCorta(iso) {
+  const p = iso.split("-");
+  return p[2] + "/" + p[1];
+}
 function numVersion(v) {
   const m = /v?(\d+)\.(\d+)/.exec(v || "");
   return m ? Number(m[1]) * 1000 + Number(m[2]) : 0;
@@ -6407,7 +6433,8 @@ function zoomLetra(id) {
 function AvisoVersion({
   portada
 }) {
-  const actual = NOVEDADES[0];
+  const vigentes = novedadesVigentes();
+  const ultima = vigentes[0];
   const [vista, setVista] = useState(() => {
     try {
       return localStorage.getItem("mininomina_versionVista");
@@ -6417,16 +6444,6 @@ function AvisoVersion({
   });
   const [nueva, setNueva] = useState(null);
   useEffect(() => {
-    /* Primera vez que se abre la app: no se enseñan novedades. */
-    if (vista === null) {
-      try {
-        const hayDatos = Object.keys(localStorage).some(k => k.indexOf("mininomina_") === 0);
-        if (!hayDatos) {
-          localStorage.setItem("mininomina_versionVista", actual.v);
-          setVista(actual.v);
-        }
-      } catch (e) {}
-    }
     if (location.protocol.indexOf("http") !== 0) return;
     const comprobar = () => {
       if (document.visibilityState !== "visible") return;
@@ -6443,9 +6460,9 @@ function AvisoVersion({
   }, []);
   const cerrar = () => {
     try {
-      localStorage.setItem("mininomina_versionVista", actual.v);
+      localStorage.setItem("mininomina_versionVista", ultima.v);
     } catch (e) {}
-    setVista(actual.v);
+    setVista(ultima.v);
   };
   const caja = portada ? {
     background: "#2E3A46",
@@ -6478,28 +6495,35 @@ function AvisoVersion({
     ancho: true,
     onClick: () => location.reload()
   }, "Actualizar ahora"));
-  if (vista === actual.v || numVersion(vista) >= numVersion(actual.v)) return null;
-  if (portada) return /*#__PURE__*/React.createElement("div", {
-    style: caja
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontWeight: 700,
-      fontSize: 13,
-      color: "#fff",
-      marginBottom: 3
-    }
-  }, "Novedades de la " + actual.v), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 12,
-      lineHeight: 1.45
-    }
-  }, (actual.cortos || []).join(" · ")), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: "#93A1AD",
-      marginTop: 3
-    }
-  }, "Entra para verlas."));
+  if (!ultima) return null;
+  /* La portada las enseña siempre durante los 15 días; en la pantalla
+     principal se pueden cerrar hasta que llegue una novedad más. */
+  if (portada) {
+    const cortos = [];
+    vigentes.forEach(n => (n.cortos || []).forEach(c => cortos.indexOf(c) < 0 && cortos.push(c)));
+    return /*#__PURE__*/React.createElement("div", {
+      style: caja
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontWeight: 700,
+        fontSize: 13,
+        color: "#fff",
+        marginBottom: 3
+      }
+    }, "Novedades de los últimos " + DIAS_NOVEDADES + " días"), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 12,
+        lineHeight: 1.45
+      }
+    }, cortos.join(" · ")), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 11,
+        color: "#93A1AD",
+        marginTop: 3
+      }
+    }, "Entra para verlas."));
+  }
+  if (numVersion(vista) >= numVersion(ultima.v)) return null;
   return /*#__PURE__*/React.createElement("div", {
     style: caja
   }, /*#__PURE__*/React.createElement("div", {
@@ -6508,23 +6532,38 @@ function AvisoVersion({
       fontSize: 13.5,
       marginBottom: 4
     }
-  }, "Novedades de la " + actual.v + " · " + actual.fecha), /*#__PURE__*/React.createElement("ul", {
+  }, "Novedades de los últimos " + DIAS_NOVEDADES + " días"), vigentes.map(n => /*#__PURE__*/React.createElement("div", {
+    key: n.v,
     style: {
-      margin: "0 0 8px",
+      marginTop: 6
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: C.gris,
+      fontWeight: 600
+    }
+  }, n.v + " · " + fechaCorta(n.fecha) + (numVersion(n.v) > numVersion(vista) ? " · nuevo" : "")), /*#__PURE__*/React.createElement("ul", {
+    style: {
+      margin: "2px 0 0",
       paddingLeft: 18,
       fontSize: 12.5,
       lineHeight: 1.45
     }
-  }, actual.cambios.map((c, i) => /*#__PURE__*/React.createElement("li", {
+  }, n.cambios.map((c, i) => /*#__PURE__*/React.createElement("li", {
     key: i,
     style: {
       marginBottom: 3
     }
-  }, c))), !portada && /*#__PURE__*/React.createElement(Boton, {
+  }, c))))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 8
+    }
+  }, /*#__PURE__*/React.createElement(Boton, {
     ancho: true,
     secundario: true,
     onClick: cerrar
-  }, "Entendido"));
+  }, "Entendido")));
 }
 /* Cuadrante teórico de Clece para 2027 (entregado a la RLT, sin firmar).
    Una entrada por fila del Excel, sin nombres. Un carácter por día:

@@ -408,14 +408,14 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.27 · diciembre 2026";
+const VERSION = "v15.28 · diciembre 2026";
 /* Novedades: la primera entrada es la de la versión actual. Se muestran una
    vez en la pantalla principal después de actualizar. Añadir una línea en
    cada versión que interese contar a los compañeros. */
 const NOVEDADES = [{
-  v: "v15.27",
+  v: "v15.28",
   fecha: "15/12/2026",
-  cambios: ["Cuadrante 2027 por grupo: en Turnos eliges tu grupo o puesto y se rellena todo el año. Después mete tus vacaciones y días de exceso.", "Tamaño de letra: en Ajustes puedes elegir Grande o Muy grande. También se puede ampliar con dos dedos.", "Aviso de versión nueva: cuando haya una actualización lo verás aquí."]
+  cambios: ["Cuadrante 2027 por grupo: en Turnos eliges tu grupo o puesto y se rellena todo el año. Después mete tus vacaciones y días de exceso.", "Tamaño de letra: en Ajustes puedes elegir Grande o Muy grande. También se puede ampliar con dos dedos.", "Aviso de versión nueva: cuando haya una actualización lo verás en la portada y en la pantalla principal."]
 }];
 function numVersion(v) {
   const m = /v?(\d+)\.(\d+)/.exec(v || "");
@@ -2905,7 +2905,9 @@ function Bienvenida({
       color: "#6B7A88",
       marginTop: 20
     }
-  }, VERSION)), /*#__PURE__*/React.createElement("div", {
+  }, VERSION), /*#__PURE__*/React.createElement(AvisoVersion, {
+    portada: true
+  })), /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
       bottom: 0,
@@ -6400,7 +6402,9 @@ function zoomLetra(id) {
 }
 /* Aviso de novedades (una vez por versión) y de versión nueva publicada
    mientras la app estaba abierta. */
-function AvisoVersion() {
+function AvisoVersion({
+  portada
+}) {
   const actual = NOVEDADES[0];
   const [vista, setVista] = useState(() => {
     try {
@@ -6441,7 +6445,17 @@ function AvisoVersion() {
     } catch (e) {}
     setVista(actual.v);
   };
-  const caja = {
+  const caja = portada ? {
+    background: "#FFFFFF14",
+    border: "1px solid #FFFFFF33",
+    borderRadius: 10,
+    padding: "11px 13px",
+    margin: "18px auto 0",
+    maxWidth: 340,
+    textAlign: "left",
+    fontFamily: FS,
+    color: "#E3D9CB"
+  } : {
     background: "#EDF4F3",
     border: "1px solid " + C.verde,
     borderRadius: 10,
@@ -6483,7 +6497,7 @@ function AvisoVersion() {
     style: {
       marginBottom: 3
     }
-  }, c))), /*#__PURE__*/React.createElement(Boton, {
+  }, c))), !portada && /*#__PURE__*/React.createElement(Boton, {
     ancho: true,
     secundario: true,
     onClick: cerrar

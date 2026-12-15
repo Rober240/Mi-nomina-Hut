@@ -408,13 +408,14 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.28 · diciembre 2026";
+const VERSION = "v15.29 · diciembre 2026";
 /* Novedades: la primera entrada es la de la versión actual. Se muestran una
    vez en la pantalla principal después de actualizar. Añadir una línea en
    cada versión que interese contar a los compañeros. */
 const NOVEDADES = [{
-  v: "v15.28",
+  v: "v15.29",
   fecha: "15/12/2026",
+  cortos: ["Cuadrante 2027 por grupo", "Tamaño de letra", "Aviso de versión nueva"],
   cambios: ["Cuadrante 2027 por grupo: en Turnos eliges tu grupo o puesto y se rellena todo el año. Después mete tus vacaciones y días de exceso.", "Tamaño de letra: en Ajustes puedes elegir Grande o Muy grande. También se puede ampliar con dos dedos.", "Aviso de versión nueva: cuando haya una actualización lo verás en la portada y en la pantalla principal."]
 }];
 function numVersion(v) {
@@ -2838,7 +2839,8 @@ function Bienvenida({
       zIndex: 2,
       display: "flex",
       flexDirection: "column",
-      alignItems: "center"
+      alignItems: "center",
+      marginBottom: grande ? 150 : 110
     }
   }, /*#__PURE__*/React.createElement("div", {
     className: "emblema-gira"
@@ -6446,13 +6448,13 @@ function AvisoVersion({
     setVista(actual.v);
   };
   const caja = portada ? {
-    background: "#FFFFFF14",
-    border: "1px solid #FFFFFF33",
+    background: "#2E3A46",
+    border: "1px solid " + C.terracota,
     borderRadius: 10,
-    padding: "11px 13px",
-    margin: "18px auto 0",
-    maxWidth: 340,
-    textAlign: "left",
+    padding: "9px 13px",
+    margin: "14px auto 0",
+    maxWidth: 330,
+    textAlign: "center",
     fontFamily: FS,
     color: "#E3D9CB"
   } : {
@@ -6477,6 +6479,27 @@ function AvisoVersion({
     onClick: () => location.reload()
   }, "Actualizar ahora"));
   if (vista === actual.v || numVersion(vista) >= numVersion(actual.v)) return null;
+  if (portada) return /*#__PURE__*/React.createElement("div", {
+    style: caja
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontWeight: 700,
+      fontSize: 13,
+      color: "#fff",
+      marginBottom: 3
+    }
+  }, "Novedades de la " + actual.v), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      lineHeight: 1.45
+    }
+  }, (actual.cortos || []).join(" · ")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#93A1AD",
+      marginTop: 3
+    }
+  }, "Entra para verlas."));
   return /*#__PURE__*/React.createElement("div", {
     style: caja
   }, /*#__PURE__*/React.createElement("div", {

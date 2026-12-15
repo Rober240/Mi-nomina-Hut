@@ -3,7 +3,7 @@
    Al publicar una versión nueva basta con cambiar CACHE: el navegador
    descarta la anterior y se queda con la nueva. */
 
-const CACHE = "minomina-v15-32";
+const CACHE = "minomina-v15-33";
 
 const ARCHIVOS = [
   "./",
@@ -67,8 +67,10 @@ self.addEventListener("fetch", function (e) {
   /* Navegación: se intenta la red para recoger una versión nueva y, si no
      hay cobertura, se sirve la copia guardada. */
   if (req.mode === "navigate") {
+    /* cache: "no-cache" obliga a preguntar al servidor y salta la caché
+       del navegador (GitHub guarda la página hasta 10 minutos). */
     e.respondWith(
-      fetch(req)
+      fetch(req.url, { cache: "no-cache", credentials: "same-origin" })
         .then(function (resp) {
           const copia = resp.clone();
           caches.open(CACHE).then(function (c) { c.put("./index.html", copia); });

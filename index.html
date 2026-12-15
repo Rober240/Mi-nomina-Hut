@@ -408,7 +408,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.32 · diciembre 2026";
+const VERSION = "v15.33 · diciembre 2026";
 /* Novedades: la primera entrada es la de la versión actual. Se muestran una
    vez en la pantalla principal después de actualizar. Añadir una línea en
    cada versión que interese contar a los compañeros. */
@@ -417,6 +417,11 @@ const VERSION = "v15.32 · diciembre 2026";
    fecha en formato AAAA-MM-DD. */
 const DIAS_NOVEDADES = 15;
 const NOVEDADES = [{
+  v: "v15.33",
+  fecha: "2026-12-15",
+  cortos: ["Se actualiza sola"],
+  cambios: ["Con internet, la app carga siempre la última versión, también al volver a ella desde segundo plano. Sin cobertura sigue funcionando con la copia guardada."]
+}, {
   v: "v15.32",
   fecha: "2026-12-15",
   cortos: ["Elegir grupo al entrar"],
@@ -6456,7 +6461,20 @@ function AvisoVersion({
         cache: "no-store"
       }).then(r => r.text()).then(t => {
         const m = /const VERSION = "(v[\d.]+)/.exec(t);
-        if (m && numVersion(m[1]) > numVersion(VERSION)) setNueva(m[1]);
+        if (m && numVersion(m[1]) > numVersion(VERSION)) {
+          /* Se recarga sola una vez por versión; si aun así no llega, queda
+             el botón para hacerlo a mano. */
+          let ya = null;
+          try {
+            ya = sessionStorage.getItem("mininomina_recargada");
+          } catch (e) {}
+          if (ya !== m[1]) {
+            try {
+              sessionStorage.setItem("mininomina_recargada", m[1]);
+            } catch (e) {}
+            location.reload();
+          } else setNueva(m[1]);
+        }
       }).catch(() => {});
     };
     comprobar();

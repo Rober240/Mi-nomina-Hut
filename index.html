@@ -408,7 +408,19 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.26 · noviembre 2026";
+const VERSION = "v15.27 · diciembre 2026";
+/* Novedades: la primera entrada es la de la versión actual. Se muestran una
+   vez en la pantalla principal después de actualizar. Añadir una línea en
+   cada versión que interese contar a los compañeros. */
+const NOVEDADES = [{
+  v: "v15.27",
+  fecha: "15/12/2026",
+  cambios: ["Cuadrante 2027 por grupo: en Turnos eliges tu grupo o puesto y se rellena todo el año. Después mete tus vacaciones y días de exceso.", "Tamaño de letra: en Ajustes puedes elegir Grande o Muy grande. También se puede ampliar con dos dedos.", "Aviso de versión nueva: cuando haya una actualización lo verás aquí."]
+}];
+function numVersion(v) {
+  const m = /v?(\d+)\.(\d+)/.exec(v || "");
+  return m ? Number(m[1]) * 1000 + Number(m[2]) : 0;
+}
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -6386,6 +6398,97 @@ function zoomLetra(id) {
   const t = TAMANOS_LETRA.find(x => x.id === id);
   return t ? t.zoom : 1;
 }
+/* Aviso de novedades (una vez por versión) y de versión nueva publicada
+   mientras la app estaba abierta. */
+function AvisoVersion() {
+  const actual = NOVEDADES[0];
+  const [vista, setVista] = useState(() => {
+    try {
+      return localStorage.getItem("mininomina_versionVista");
+    } catch (e) {
+      return null;
+    }
+  });
+  const [nueva, setNueva] = useState(null);
+  useEffect(() => {
+    /* Primera vez que se abre la app: no se enseñan novedades. */
+    if (vista === null) {
+      try {
+        const hayDatos = Object.keys(localStorage).some(k => k.indexOf("mininomina_") === 0);
+        if (!hayDatos) {
+          localStorage.setItem("mininomina_versionVista", actual.v);
+          setVista(actual.v);
+        }
+      } catch (e) {}
+    }
+    if (location.protocol.indexOf("http") !== 0) return;
+    const comprobar = () => {
+      if (document.visibilityState !== "visible") return;
+      fetch("index.html?c=" + Date.now(), {
+        cache: "no-store"
+      }).then(r => r.text()).then(t => {
+        const m = /const VERSION = "(v[\d.]+)/.exec(t);
+        if (m && numVersion(m[1]) > numVersion(VERSION)) setNueva(m[1]);
+      }).catch(() => {});
+    };
+    comprobar();
+    document.addEventListener("visibilitychange", comprobar);
+    return () => document.removeEventListener("visibilitychange", comprobar);
+  }, []);
+  const cerrar = () => {
+    try {
+      localStorage.setItem("mininomina_versionVista", actual.v);
+    } catch (e) {}
+    setVista(actual.v);
+  };
+  const caja = {
+    background: "#EDF4F3",
+    border: "1px solid " + C.verde,
+    borderRadius: 10,
+    padding: "11px 12px",
+    margin: "12px 14px 0",
+    fontFamily: FS,
+    color: C.grafito
+  };
+  if (nueva) return /*#__PURE__*/React.createElement("div", {
+    style: caja
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontWeight: 700,
+      fontSize: 13.5,
+      marginBottom: 6
+    }
+  }, "Hay una versión nueva (" + nueva + ")"), /*#__PURE__*/React.createElement(Boton, {
+    ancho: true,
+    onClick: () => location.reload()
+  }, "Actualizar ahora"));
+  if (vista === actual.v || numVersion(vista) >= numVersion(actual.v)) return null;
+  return /*#__PURE__*/React.createElement("div", {
+    style: caja
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontWeight: 700,
+      fontSize: 13.5,
+      marginBottom: 4
+    }
+  }, "Novedades de la " + actual.v + " · " + actual.fecha), /*#__PURE__*/React.createElement("ul", {
+    style: {
+      margin: "0 0 8px",
+      paddingLeft: 18,
+      fontSize: 12.5,
+      lineHeight: 1.45
+    }
+  }, actual.cambios.map((c, i) => /*#__PURE__*/React.createElement("li", {
+    key: i,
+    style: {
+      marginBottom: 3
+    }
+  }, c))), /*#__PURE__*/React.createElement(Boton, {
+    ancho: true,
+    secundario: true,
+    onClick: cerrar
+  }, "Entendido"));
+}
 /* Cuadrante teórico de Clece para 2027 (entregado a la RLT, sin firmar).
    Una entrada por fila del Excel, sin nombres. Un carácter por día:
    . = D (libre), M, T, N, m = MT, n = TN. */
@@ -7240,7 +7343,7 @@ function App() {
     }
   }, "Cerrar aviso"), /*#__PURE__*/React.createElement(PanelAvisos, {
     avisos: avisos
-  }), /*#__PURE__*/React.createElement("div", {
+  }), /*#__PURE__*/React.createElement(AvisoVersion, null), /*#__PURE__*/React.createElement("div", {
     style: {
       padding: 14
     }

@@ -408,7 +408,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.29 · diciembre 2026";
+const VERSION = "v15.30 · diciembre 2026";
 /* Novedades: la primera entrada es la de la versión actual. Se muestran una
    vez en la pantalla principal después de actualizar. Añadir una línea en
    cada versión que interese contar a los compañeros. */
@@ -3520,7 +3520,7 @@ function fmtCelda(v, f) {
     default: return String(v);
   }
 }
-const INFORME_CSS = ".inf{font-family:Helvetica,Arial,sans-serif;color:#1F2933;font-size:12px}" + ".inf h1{font-size:17px;margin:0 0 3px}.inf h2{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:#B4552D;margin:18px 0 6px;border-bottom:1px solid #E3D9CB;padding-bottom:3px}" + ".inf .sub{color:#6B7280;font-size:11px;margin-bottom:10px}.inf .nota{color:#6B7280;font-size:10px;margin:4px 0 0;line-height:1.4}" + ".inf .tw{overflow-x:auto}.inf table{border-collapse:collapse;width:100%;font-size:11px}.inf td{padding:4px 3px;border-bottom:1px solid #F2EDE6;vertical-align:top}" + ".inf .r{text-align:right;white-space:nowrap}.inf .tot td{background:#F2EDE6;font-weight:700}.inf .n{font-size:9px;color:#6B7280}" + ".inf th{background:#1F2933;color:#fff;padding:5px 4px;font-size:10px;text-align:right;white-space:nowrap}.inf th:first-child{text-align:left}" + ".inf table.c{font-size:9px}.inf table.c td,.inf table.c th{padding:3px 1px;min-width:13px}" + ".inf .pie{margin-top:22px;font-size:9px;color:#6B7280;border-top:1px solid #E3D9CB;padding-top:6px}";
+const INFORME_CSS = ".inf{font-family:Helvetica,Arial,sans-serif;color:#1F2933;font-size:12px}" + ".inf h1{font-size:17px;margin:0 0 3px}.inf h2{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:#B4552D;margin:18px 0 6px;border-bottom:1px solid #E3D9CB;padding-bottom:3px}" + ".inf .sub{color:#6B7280;font-size:11px;margin-bottom:10px}.inf .nota{color:#6B7280;font-size:10px;margin:4px 0 0;line-height:1.4}" + ".inf .tw{overflow-x:auto}.inf table{border-collapse:collapse;width:100%;font-size:11px}.inf td{padding:4px 3px;border-bottom:1px solid #F2EDE6;vertical-align:top}" + ".inf .r{text-align:right;white-space:nowrap}.inf .tot td{background:#F2EDE6;font-weight:700}.inf .n{font-size:9px;color:#6B7280}" + ".inf th{background:#1F2933;color:#fff;padding:5px 4px;font-size:10px;text-align:right;white-space:nowrap}.inf th:first-child{text-align:left}" + ".inf table.c{font-size:9px}.inf table.c td,.inf table.c th{padding:3px 1px;min-width:13px;border:1px solid #1F2933}" + ".inf table.c td:first-child,.inf table.c th:first-child{padding:3px 5px;position:sticky;left:0;z-index:1}.inf table.c td:first-child{background:#fff}.inf table.c tr.tot td:first-child{background:#F2EDE6}" + ".inf .pie{margin-top:22px;font-size:9px;color:#6B7280;border-top:1px solid #E3D9CB;padding-top:6px}";
 function subtituloInforme(inf) {
   return (inf.trabajador ? inf.trabajador + " · " : "") + (inf.categoria || "Oficial 1ª") + " · Mantenimiento SC HUT · Convenio del Metal de Toledo";
 }
@@ -3705,7 +3705,7 @@ function construirInforme(tipo, ctx) {
     const tot = ["Total"];
     for (let d = 1; d <= 31; d++) tot.push(" ");
     tot.push(tdias, th);
-    const leyenda = Object.keys(turnos).filter(c => c !== "D").map(c => c + " = " + turnos[c].nombre + (turnos[c].horas > 0 ? " (" + fmtNum(turnos[c].horas, 1) + " h)" : "")).join(" · ");
+    const leyenda = Object.keys(turnos).filter(c => c !== "D").map(c => c + " = " + turnos[c].nombre + (turnos[c].horas > 0 && !/h\)$/.test(turnos[c].nombre) ? " (" + fmtNum(turnos[c].horas, 1) + " h)" : "")).join(" · ");
     return { titulo: "Cuadrante " + year, archivo: "Cuadrante_" + year, apaisado: true, secciones: [{ titulo: "Turnos del año", cab, fmts, filas, total: tot, colorCod, compacta: true, nota: leyenda + " · F = festivo libre · · = domingo libre." }] };
   }
   if (tipo === "turnos") {

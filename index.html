@@ -408,7 +408,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.33 · diciembre 2026";
+const VERSION = "v15.34 · diciembre 2026";
 /* Novedades: la primera entrada es la de la versión actual. Se muestran una
    vez en la pantalla principal después de actualizar. Añadir una línea en
    cada versión que interese contar a los compañeros. */
@@ -417,6 +417,11 @@ const VERSION = "v15.33 · diciembre 2026";
    fecha en formato AAAA-MM-DD. */
 const DIAS_NOVEDADES = 15;
 const NOVEDADES = [{
+  v: "v15.34",
+  fecha: "2026-12-15",
+  cortos: ["Cambiar de grupo"],
+  cambios: ["En Turnos, el botón del cuadrante 2027 indica si vas a cargar tus turnos, volver a cargarlos o cambiar de puesto, y te lleva a 2027."]
+}, {
   v: "v15.33",
   fecha: "2026-12-15",
   cortos: ["Se actualiza sola"],
@@ -4982,7 +4987,15 @@ function TabCalendario({
     }
   }, /*#__PURE__*/React.createElement(IcCheck, {
     size: 14
-  }), " Cargar en 2027"), cargado27 && /*#__PURE__*/React.createElement("div", {
+  }), !puesto2027 ? " Cargar mis turnos de 2027" : fila27 === puesto2027 ? " Volver a cargar este puesto" : " Cambiar a este puesto"), puesto2027 && fila27 === puesto2027 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 10.5,
+      color: C.gris,
+      marginTop: 6,
+      lineHeight: 1.4
+    }
+  }, "Volver a cargarlo deshace los cambios de turno que hayas hecho a mano en 2027 (las vacaciones y los días de exceso se mantienen)."), cargado27 && /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: FS,
       fontSize: 12,
@@ -4990,7 +5003,7 @@ function TabCalendario({
       fontWeight: 600,
       marginTop: 8
     }
-  }, "Hecho. Elige 2027 arriba para verlo.")), /*#__PURE__*/React.createElement(Titulo, {
+  }, "Hecho. Ya estás viendo 2027.")), /*#__PURE__*/React.createElement(Titulo, {
     texto: "Copiar turnos entre meses"
   }), /*#__PURE__*/React.createElement(Card, null, /*#__PURE__*/React.createElement("div", {
     style: {
@@ -7614,7 +7627,10 @@ function App() {
     params: p,
     onCambiarDia: cambiarDia,
     onCopiarMes: copiarMes,
-    onCargar2027: cargarCuadrante2027,
+    onCargar2027: f => {
+      cargarCuadrante2027(f);
+      cambiarAnio(2027);
+    },
     puesto2027: perfil.puesto2027 || null,
     onSubirExcel: subirExcel,
     importPreview: importPreview,

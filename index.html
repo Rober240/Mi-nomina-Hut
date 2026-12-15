@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1F2933" />
 <title>Mi Nómina · Turnos</title>
 <!-- Instalable en Android y iOS. Si la app se abre como archivo suelto,
@@ -408,7 +408,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.24 · noviembre 2026";
+const VERSION = "v15.25 · noviembre 2026";
 const FS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 const FM = "'IBM Plex Mono', ui-monospace, monospace";
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -3898,6 +3898,52 @@ function TabParametros({
       color: C.grafito,
       marginBottom: 8
     }
+  }, "Tamaño de letra"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 6
+    }
+  }, TAMANOS_LETRA.map(o => {
+    const act = (perfil.tamLetra || "normal") === o.id;
+    return /*#__PURE__*/React.createElement("button", {
+      key: o.id,
+      onClick: () => setPerfil(Object.assign({}, perfil, {
+        tamLetra: o.id
+      })),
+      style: {
+        flex: 1,
+        minHeight: 44,
+        padding: "8px 4px",
+        borderRadius: 8,
+        border: "1px solid " + (act ? C.verde : C.arena2),
+        background: act ? "#EDF4F3" : "#fff",
+        color: act ? C.verde : C.grafito,
+        fontFamily: FS,
+        fontSize: o.muestra,
+        fontWeight: act ? 700 : 400,
+        cursor: "pointer"
+      }
+    }, o.nombre);
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 10.5,
+      color: C.gris,
+      marginTop: 6,
+      lineHeight: 1.4
+    }
+  }, "Agranda toda la app. También puedes ampliar con dos dedos.")), /*#__PURE__*/React.createElement(Card, {
+    style: {
+      marginBottom: 10
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 13,
+      fontWeight: 700,
+      color: C.grafito,
+      marginBottom: 8
+    }
   }, "Trabajador"), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
@@ -5869,6 +5915,8 @@ function PanelMes({ year, mes, res, exc, vac, heHoras, heManual, heImporte, ingr
   const tieneHE = heManual ? heImp > 0 : (heHoras || 0) > 0;
   const conCal = exc && exc.conCalendario;
   const excMes = conCal ? exc.excesoMes : 0;
+  /* Con letra grande el ancho útil baja: tarjeta del líquido en vertical. */
+  const estrecho = window.innerWidth / (Number(document.body.style.zoom) || 1) < 330;
   const fichas = h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginBottom: 10 } },
     ficha("Horas", fmtNum(res.horasTrabajadas, 0), res.diasTrabajados + " días", C.verde, !(res.horasTrabajadas > 0)),
     ficha("Noches", fmtNum(res.horasNocturnasTrab || 0, 0) + " h", "de 22:00 a 06:00", C.grafito, !(res.horasNocturnasTrab > 0)),
@@ -5884,10 +5932,10 @@ function PanelMes({ year, mes, res, exc, vac, heHoras, heManual, heImporte, ingr
     const verde = Math.min(hh, esp) / max * 100;
     const naranja = hh > esp ? (hh - esp) / max * 100 : 0;
     const marca = esp / max * 100;
-    jornada = h(Card, { style: { background: "#fff", marginBottom: 10 } }, h("div", { style: { display: "flex", justifyContent: "space-between", fontFamily: FS, fontSize: 11.5 } }, h("b", null, "Jornada del mes"), h("span", { style: { fontFamily: FM } }, fmtNum(hh, 0) + " h de " + fmtNum(esp, 1) + " h")), h("div", { style: { position: "relative", height: 12, background: C.arena, border: "1px solid " + C.arena2, borderRadius: 6, margin: "8px 0 5px" } }, h("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: verde + "%", background: C.verde, borderRadius: naranja > 0 ? "6px 0 0 6px" : 6 } }), naranja > 0 && h("div", { style: { position: "absolute", left: verde + "%", top: 0, bottom: 0, width: naranja + "%", background: C.terracota, borderRadius: "0 6px 6px 0" } }), h("div", { style: { position: "absolute", left: "calc(" + marca + "% - 1px)", top: -4, bottom: -4, width: 2, background: C.grafito } })), h("div", { style: { display: "flex", justifyContent: "space-between", fontFamily: FS, fontSize: 10, color: C.gris } }, h("span", null, "La raya: parte de las " + fmtNum(params.jornadaAnual, 0) + " h que toca a este mes"), h("span", { style: { color: hh > esp ? C.terracota : C.verde, fontWeight: 600, whiteSpace: "nowrap" } }, Math.abs(hh - esp) < 0.05 ? "Justo" : fmtSigned(hh - esp, 1) + " h")));
+    jornada = h(Card, { style: { background: "#fff", marginBottom: 10 } }, h("div", { style: { display: "flex", justifyContent: "space-between", fontFamily: FS, fontSize: 11.5 } }, h("b", null, "Jornada del mes"), h("span", { style: { fontFamily: FM } }, fmtNum(hh, 0) + " h de " + fmtNum(esp, 1) + " h")), h("div", { style: { position: "relative", height: 12, background: C.arena, border: "1px solid " + C.arena2, borderRadius: 6, margin: "8px 0 5px" } }, h("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: verde + "%", background: C.verde, borderRadius: naranja > 0 ? "6px 0 0 6px" : 6 } }), naranja > 0 && h("div", { style: { position: "absolute", left: verde + "%", top: 0, bottom: 0, width: naranja + "%", background: C.terracota, borderRadius: "0 6px 6px 0" } }), h("div", { style: { position: "absolute", left: "calc(" + marca + "% - 1px)", top: -4, bottom: -4, width: 2, background: C.grafito } })), h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8, fontFamily: FS, fontSize: 10, color: C.gris } }, h("span", null, "La raya: parte de las " + fmtNum(params.jornadaAnual, 0) + " h que toca a este mes"), h("span", { style: { color: hh > esp ? C.terracota : C.verde, fontWeight: 600, whiteSpace: "nowrap" } }, Math.abs(hh - esp) < 0.05 ? "Justo" : fmtSigned(hh - esp, 1) + " h")));
   }
   return h("div", null,
-    h(Card, { style: { marginBottom: 10 } }, h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 8 } }, h("div", null, h("div", { style: { fontFamily: FS, fontSize: 10, letterSpacing: 1.2, color: C.gris, textTransform: "uppercase" } }, "Líquido estimado"), h("div", { style: { fontFamily: FM, fontSize: 24, fontWeight: 700, color: C.grafito } }, fmtEUR(res.liquido))), h("div", { style: { textAlign: "right" } }, estado, h("div", { style: { fontFamily: FS, fontSize: 10, color: C.gris } }, "bruto " + fmtEUR(res.bruto)))), h("div", { style: { display: "flex", height: 13, borderRadius: 7, overflow: "hidden", margin: "8px 0 6px" } }, h("div", { style: { width: pct(res.liquido), background: C.verde } }), h("div", { style: { width: pct(ss), background: "#9AA3AD" } }), h("div", { style: { width: pct(irpf), background: C.terracota } })), h("div", { style: { display: "flex", justifyContent: "space-between", fontFamily: FS, fontSize: 10, color: C.gris, gap: 4 } }, h("span", { style: { color: C.verde, fontWeight: 700 } }, "■ Cobras " + fmtNum(res.liquido, 2)), h("span", null, "■ S. Social " + fmtNum(ss, 2)), h("span", null, h("span", { style: { color: C.terracota } }, "■"), " IRPF " + fmtNum(irpf, 2)))),
+    h(Card, { style: { marginBottom: 10 } }, h("div", { style: { display: "flex", flexDirection: estrecho ? "column" : "row", justifyContent: "space-between", alignItems: estrecho ? "flex-start" : "flex-end", gap: estrecho ? 4 : 8 } }, h("div", null, h("div", { style: { fontFamily: FS, fontSize: 10, letterSpacing: 1.2, color: C.gris, textTransform: "uppercase" } }, "Líquido estimado"), h("div", { style: { fontFamily: FM, fontSize: 24, fontWeight: 700, color: C.grafito, whiteSpace: "nowrap" } }, fmtEUR(res.liquido))), h("div", { style: { textAlign: estrecho ? "left" : "right" } }, estado, h("div", { style: { fontFamily: FS, fontSize: 10, color: C.gris } }, "bruto " + fmtEUR(res.bruto)))), h("div", { style: { display: "flex", height: 13, borderRadius: 7, overflow: "hidden", margin: "8px 0 6px" } }, h("div", { style: { width: pct(res.liquido), background: C.verde } }), h("div", { style: { width: pct(ss), background: "#9AA3AD" } }), h("div", { style: { width: pct(irpf), background: C.terracota } })), h("div", { style: { display: "flex", flexWrap: "wrap", justifyContent: "space-between", fontFamily: FS, fontSize: 10, color: C.gris, gap: estrecho ? "2px 10px" : 4 } }, h("span", { style: { color: C.verde, fontWeight: 700, whiteSpace: "nowrap" } }, "■ Cobras " + fmtNum(res.liquido, 2)), h("span", { style: { whiteSpace: "nowrap" } }, "■ S. Social " + fmtNum(ss, 2)), h("span", { style: { whiteSpace: "nowrap" } }, h("span", { style: { color: C.terracota } }, "■"), " IRPF " + fmtNum(irpf, 2)))),
     h("div", { style: { fontFamily: FS, fontSize: 10, letterSpacing: 1.2, color: C.gris, textTransform: "uppercase", margin: "2px 2px 6px" } }, "Información de " + MESES[mes - 1].toLowerCase()),
     fichas,
     jornada);
@@ -6247,6 +6295,28 @@ const enlaceBtn = {
 /* ============================================================
    APP PRINCIPAL
    ============================================================ */
+/* Tamaño de letra: amplía toda la app con zoom (el diseño se recoloca como
+   en una pantalla más estrecha). Se guarda en el perfil. */
+const TAMANOS_LETRA = [{
+  id: "normal",
+  nombre: "Normal",
+  zoom: 1,
+  muestra: 13
+}, {
+  id: "grande",
+  nombre: "Grande",
+  zoom: 1.2,
+  muestra: 15
+}, {
+  id: "muygrande",
+  nombre: "Muy grande",
+  zoom: 1.4,
+  muestra: 17
+}];
+function zoomLetra(id) {
+  const t = TAMANOS_LETRA.find(x => x.id === id);
+  return t ? t.zoom : 1;
+}
 function App() {
   const [year, setYear] = useState(2026);
   const [tab, setTab] = useState("mes");
@@ -6287,6 +6357,13 @@ function App() {
     categoria: "Oficial 1ª",
     tipoCuadrante: "lv"
   });
+
+  /* Se aplica durante el render para que los hijos ya midan el ancho con zoom. */
+  {
+    const z = zoomLetra(perfil.tamLetra);
+    const zs = z === 1 ? "" : String(z);
+    if (document.body.style.zoom !== zs) document.body.style.zoom = zs;
+  }
 
   /* ---------- Carga inicial ---------- */
   useEffect(() => {

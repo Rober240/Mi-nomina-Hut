@@ -16,6 +16,8 @@
 <meta name="apple-mobile-web-app-title" content="Mi Nómina" />
 <meta name="description" content="Calculadora de nómina y turnos para el servicio de mantenimiento del Hospital Universitario de Toledo. Convenio del Metal de Toledo." />
 <style>
+select{-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231F2933' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important;background-repeat:no-repeat !important;background-position:right 10px center !important;background-size:17px 17px !important;padding-right:34px !important}select.sel-osc{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important}select option{color:#1F2933;background:#fff}
+
 .emblema-gira{animation:emblIn 1.1s cubic-bezier(.2,.8,.2,1) both,emblGira 28s linear 1.1s infinite;will-change:transform}
 @keyframes emblIn{from{opacity:0;transform:rotate(-120deg) scale(.7)}to{opacity:1;transform:rotate(0) scale(1)}}
 @keyframes emblGira{to{transform:rotate(360deg)}}
@@ -408,7 +410,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.37 · diciembre 2026";
+const VERSION = "v15.38 · diciembre 2026";
 /* Novedades: la primera entrada es la de la versión actual. Se muestran una
    vez en la pantalla principal después de actualizar. Añadir una línea en
    cada versión que interese contar a los compañeros. */
@@ -417,6 +419,11 @@ const VERSION = "v15.37 · diciembre 2026";
    fecha en formato AAAA-MM-DD. */
 const DIAS_NOVEDADES = 15;
 const NOVEDADES = [{
+  v: "v15.38",
+  fecha: "2026-12-19",
+  cortos: ["Configuración del empleado", "Desplegables más visibles"],
+  cambios: ["En Ajustes, arriba, «Configuración del empleado»: nombre, puesto del cuadrante 2027, tipo de cuadrante, turnicidad, pagas prorrateadas e IRPF en un solo sitio.", "Al cargar tu puesto se pone sola la turnicidad de 2027 (sí si alternas turnos, también PCI, mobiliario y jefes de equipo).", "Las flechas de los desplegables se ven más."]
+}, {
   v: "v15.34",
   fecha: "2026-12-15",
   cortos: ["Cambiar de grupo"],
@@ -3898,9 +3905,11 @@ function TabParametros({
   turnos,
   setTurnos,
   perfil,
-  setPerfil
+  setPerfil,
+  onCargar2027
 }) {
   const [abierto, setAbierto] = useState("salario");
+  const [filaCfg, setFilaCfg] = useState(perfil.puesto2027 || 2);
   const [nf, setNf] = useState({
     mes: 1,
     dia: 1,
@@ -3955,53 +3964,7 @@ function TabParametros({
       color: C.grafito,
       marginBottom: 8
     }
-  }, "Tamaño de letra"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: 6
-    }
-  }, TAMANOS_LETRA.map(o => {
-    const act = (perfil.tamLetra || "normal") === o.id;
-    return /*#__PURE__*/React.createElement("button", {
-      key: o.id,
-      onClick: () => setPerfil(Object.assign({}, perfil, {
-        tamLetra: o.id
-      })),
-      style: {
-        flex: 1,
-        minHeight: 44,
-        padding: "8px 4px",
-        borderRadius: 8,
-        border: "1px solid " + (act ? C.verde : C.arena2),
-        background: act ? "#EDF4F3" : "#fff",
-        color: act ? C.verde : C.grafito,
-        fontFamily: FS,
-        fontSize: o.muestra,
-        fontWeight: act ? 700 : 400,
-        cursor: "pointer"
-      }
-    }, o.nombre);
-  })), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontFamily: FS,
-      fontSize: 10.5,
-      color: C.gris,
-      marginTop: 6,
-      lineHeight: 1.4
-    }
-  }, "Agranda toda la app. También puedes ampliar con dos dedos.")), /*#__PURE__*/React.createElement(Card, {
-    style: {
-      marginBottom: 10
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontFamily: FS,
-      fontSize: 13,
-      fontWeight: 700,
-      color: C.grafito,
-      marginBottom: 8
-    }
-  }, "Trabajador"), /*#__PURE__*/React.createElement("div", {
+  }, "Configuración del empleado"), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: 8
@@ -4019,7 +3982,56 @@ function TabParametros({
       fontFamily: FS,
       fontSize: 10.5,
       color: C.gris,
-      marginTop: 10,
+      marginTop: 12,
+      marginBottom: 4
+    }
+  }, "Puesto en el cuadrante 2027"), /*#__PURE__*/React.createElement("select", {
+    value: filaCfg,
+    onChange: e => setFilaCfg(Number(e.target.value)),
+    style: {
+      width: "100%",
+      minHeight: 44,
+      padding: "8px 10px",
+      borderRadius: 8,
+      border: "1px solid " + C.arena2,
+      background: "#fff",
+      fontFamily: FS,
+      fontSize: 15,
+      color: C.grafito,
+      marginBottom: 6
+    }
+  }, /*#__PURE__*/React.createElement("optgroup", {
+    label: "Rotativos (con fines de semana)"
+  }, CUADRANTE_2027.filter(r => r.t === "rotativo").map(r => /*#__PURE__*/React.createElement("option", {
+    key: r.f,
+    value: r.f
+  }, r.n))), /*#__PURE__*/React.createElement("optgroup", {
+    label: "Lunes a viernes"
+  }, CUADRANTE_2027.filter(r => r.t !== "rotativo").map(r => /*#__PURE__*/React.createElement("option", {
+    key: r.f,
+    value: r.f
+  }, r.n)))), /*#__PURE__*/React.createElement(Boton, {
+    ancho: true,
+    secundario: !!perfil.puesto2027 && filaCfg === perfil.puesto2027,
+    onClick: () => {
+      const r = CUADRANTE_2027.find(x => x.f === filaCfg);
+      if (!window.confirm("Se cargarán los turnos de 2027 de «" + r.n + "» y se ajustará la turnicidad de 2027. Se conservan las vacaciones y los días de exceso. ¿Continuar?")) return;
+      onCargar2027(filaCfg);
+    }
+  }, !perfil.puesto2027 ? "Cargar mis turnos de 2027" : filaCfg === perfil.puesto2027 ? "Volver a cargar este puesto" : "Cambiar a este puesto"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 10.5,
+      color: perfil.puesto2027 ? C.verde : C.gris,
+      marginTop: 6,
+      lineHeight: 1.4
+    }
+  }, perfil.puesto2027 ? "Cargado: " + ((CUADRANTE_2027.find(r => r.f === perfil.puesto2027) || {}).n || "") + (turnicidadFila(perfil.puesto2027) ? " · alterna turnos: con plus de turnicidad en 2027." : " · turno fijo: sin plus de turnicidad en 2027.") : "Al cargarlo se pone sola la turnicidad de 2027: sí si tu puesto alterna mañana, tarde o noche (rotativos, PCI, mobiliario, jefes de equipo), no si es turno fijo."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 10.5,
+      color: C.gris,
+      marginTop: 12,
       marginBottom: 4
     }
   }, "Tu cuadrante"), /*#__PURE__*/React.createElement("div", {
@@ -4055,7 +4067,15 @@ function TabParametros({
       marginTop: 6,
       lineHeight: 1.4
     }
-  }, (perfil.tipoCuadrante || "lv") === "rotativo" ? "Te avisaremos si, con el año entero rellenado, no llegas a la jornada anual." : "Te avisaremos de los días laborables que queden sin marcar, para que el exceso no salga mal.")), /*#__PURE__*/React.createElement("div", {
+  }, (perfil.tipoCuadrante || "lv") === "rotativo" ? "Te avisaremos si, con el año entero rellenado, no llegas a la jornada anual." : "Te avisaremos de los días laborables que queden sin marcar, para que el exceso no salga mal."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 10.5,
+      color: C.gris,
+      marginTop: 12,
+      marginBottom: 6
+    }
+  }, "Nómina de " + year), /*#__PURE__*/React.createElement("div", {
     style: {
       marginBottom: 10
     }
@@ -4072,9 +4092,68 @@ function TabParametros({
     activo: !!params.pagasProrrateadas,
     onChange: v => setPagasProrrateadas(v),
     color: C.verde,
-    titulo: params.pagasProrrateadas ? "Pagas extra prorrateadas" : "Prorrateo de pagas extra",
+    titulo: params.pagasProrrateadas ? "Pagas extra prorrateadas" : "Pagas extra en su mes",
     nota: (params.pagasProrrateadas ? "Se suman " + fmtEUR(prorrataMensual(params)) + " a cada nómina y las tres pagas dejan de cobrarse aparte en julio, septiembre y diciembre. Ese doceavo cotiza y tributa como salario del mes." : "Ahora las pagas se cobran enteras en julio, septiembre y diciembre. Repartidas en los doce meses serían " + fmtEUR(prorrataMensual(params)) + " más cada nómina.") + " Las tres: julio y diciembre a salario base (art. 34.b) y la de septiembre, " + fmtEUR(params.pagaSeptiembre) + " (art. 34.c)."
-  })), /*#__PURE__*/React.createElement(Plegable, {
+  })), /*#__PURE__*/React.createElement(Campo, {
+    label: "IRPF de " + year,
+    valor: params.irpfPct,
+    onChange: v => setField("irpfPct", v),
+    suffix: "%",
+    nota: "El porcentaje que pone tu nómina. También está en Seguridad Social e IRPF."
+  })), /*#__PURE__*/React.createElement(Card, {
+    style: {
+      marginBottom: 10
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 13,
+      fontWeight: 700,
+      color: C.grafito,
+      marginBottom: 8
+    }
+  }, "Ajustes de visualización"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 11,
+      color: C.gris,
+      marginBottom: 6
+    }
+  }, "Tamaño de letra"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 6
+    }
+  }, TAMANOS_LETRA.map(o => {
+    const act = (perfil.tamLetra || "normal") === o.id;
+    return /*#__PURE__*/React.createElement("button", {
+      key: o.id,
+      onClick: () => setPerfil(Object.assign({}, perfil, {
+        tamLetra: o.id
+      })),
+      style: {
+        flex: 1,
+        minHeight: 44,
+        padding: "8px 4px",
+        borderRadius: 8,
+        border: "1px solid " + (act ? C.verde : C.arena2),
+        background: act ? "#EDF4F3" : "#fff",
+        color: act ? C.verde : C.grafito,
+        fontFamily: FS,
+        fontSize: o.muestra,
+        fontWeight: act ? 700 : 400,
+        cursor: "pointer"
+      }
+    }, o.nombre);
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 10.5,
+      color: C.gris,
+      marginTop: 6,
+      lineHeight: 1.4
+    }
+  }, "Agranda toda la app. También puedes ampliar con dos dedos.")), /*#__PURE__*/React.createElement(Plegable, {
     titulo: "Horarios de los turnos",
     subtitulo: "Hora de inicio y duración de M, T, N, MT y TN",
     color: C.grafito,
@@ -6687,6 +6766,30 @@ function ElegirGrupo2027({
    . = D (libre), M, T, N, m = MT, n = TN. */
 const CUADRANTE_2027 = [{"f":1,"n":"Electricidad de mañana","t":"lv","s":"...MM.MM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMM...MMM.....MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMM.M...MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..M.MMM..MMMMM..MMMMM...MMMM..MMMMM..MMMMM..MMMMM..MMMMM...M.MM..MMMMM..MMMM...MMMM."},{"f":2,"n":"Grupo 1 · Electricidad","t":"rotativo","s":"...NNnNNnn....M..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMmmmMM......MMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTT.T..nNNNNnn....M..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....M.MMM..TTTTT..NNNNNnn....M..TTTTT..MMMMMmmMM.....MMMMM...T.TT..NNNNNnn...T...NNNNn"},{"f":3,"n":"Grupo 1 · Fonta-clima 1","t":"rotativo","s":"...NNnNNnn....M..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMmmmMM......MMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTT.T..nNNNNnn....M..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....M.MMM..TTTTT..NNNNNnn....M..TTTTT..MMMMMmmMM.....MMMMM...T.TT..NNNNNnn...T...NNNNn"},{"f":4,"n":"Grupo 1 · Fonta-clima 2","t":"rotativo","s":"...NNnNNnn....M..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMmmmMM......MMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTT.T..nNNNNnn....M..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....M.MMM..TTTTT..NNNNNnn....M..TTTTT..MMMMMmmMM.....MMMMM...T.TT..NNNNNnn...T...NNNNn"},{"f":5,"n":"Grupo 2 · Electricidad","t":"rotativo","s":"...MM.MM..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTT...MMM..mmm......MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMM.M...TTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmM......MMMMM..TTTTT..nNNNNnn....M..TTTTT..MMMMMmmMM......M.MM..TTTTT..TTTT...MMMM."},{"f":6,"n":"Grupo 2 · Fonta-clima 1","t":"rotativo","s":"...TT.TT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTT...MMM..mmm......MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMM.M...TTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmM......MMMMM..TTTTT..nNNNNnn....M..TTTTT..MMMMMmmMM......M.MM..TTTTT..TTTT...TTTT."},{"f":7,"n":"Grupo 2 · Fonta-clima 2","t":"rotativo","s":"nnn.......NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTT...MMM..mmm......MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMM.M...TTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmM......MMMMM..TTTTT..nNNNNnn....M..TTTTT..MMMMMmmMM......M.MM..TTTTT..NNNNnnn....."},{"f":8,"n":"Grupo 3 · Electricidad","t":"rotativo","s":"...MMmMMmmM......NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...M...MMMmm...MMMMmmM......MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmM.......MMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MmMMMmmM......MMMMM...TTTT..NNNNNnn...MM..TTTTT..MMMMMmm.......MMMMM..TTTT...MMMMm"},{"f":9,"n":"Grupo 3 · Fonta-clima 1","t":"rotativo","s":"...MMmMMmmM......NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...M...MMMmm...MMMMmmM......MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmM.......MMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MmMMMmmM......MMMMM...TTTT..NNNNNnn...MM..TTTTT..MMMMMmm.......MMMMM..TTTT...MMMMm"},{"f":10,"n":"Grupo 3 · Fonta-clima 2","t":"rotativo","s":"...MMmMMmmM......NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...M...MMMmm...MMMMmmM......MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmM.......MMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MmMMMmmM......MMMMM...TTTT..NNNNNnn...MM..TTTTT..MMMMMmm.......MMMMM..TTTT...MMMMm"},{"f":11,"n":"Grupo 4 · Electricidad","t":"rotativo","s":"...TT.TT..MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNnnn........TTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMmMmm.......MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..T.TTT..MMMMMmmMM......MMMM..TTTTT..NNNNNnn...MM..TTTTT..mMmMMmm.......MMMM...TTTT."},{"f":12,"n":"Grupo 4 · Fonta-clima 1","t":"rotativo","s":"...MM.MM..MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNnnn........TTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMmMmm.......MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..T.TTT..MMMMMmmMM......MMMM..TTTTT..NNNNNnn...MM..TTTTT..mMmMMmm.......TTTT...MMMM."},{"f":13,"n":"Grupo 4 · Fonta-clima 2","t":"rotativo","s":"...MM.MM..MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNnnn........TTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMmMmm.......MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..T.TTT..MMMMMmmMM......MMMM..TTTTT..NNNNNnn...MM..TTTTT..mMmMMmm.......TTTT...MMMM."},{"f":14,"n":"Grupo 5 · Electricidad","t":"rotativo","s":"nnn.......TTTTT..MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTT...NNN..nn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTT.T..mMMMMmmM......MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmm.M.....MMMMM..TTTTT..NNNNNnn...MM...T.TT..MMMMMmmM...mmm....."},{"f":15,"n":"Grupo 5 · Fonta-clima 1","t":"rotativo","s":"...TT.TT..TTTTT..MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTT...NNN..nn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTT.T..mMMMMmmM......MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmm.M.....MMMMM..TTTTT..NNNNNnn...MM...T.TT..MMMMMmmM......TTTT."},{"f":16,"n":"Grupo 5 · Fonta-clima 2","t":"rotativo","s":"...MM.MM..TTTTT..MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTT...NNN..nn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTT.T..mMMMMmmM......MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmm.M.....MMMMM..TTTTT..NNNNNnn...MM...T.TT..MMMMMmmM......MMMM."},{"f":17,"n":"Clima de mañana 1","t":"lv","s":"nnn.......MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMM...MMM.....MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMM.M...MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..M.MMM..MMMMM..MMMMM...MMMM..MMMMM..MMMMM..MMMMM..MMMMM...M.MM..MMMMM..NNNNnnn....."},{"f":18,"n":"Grupo 6 · Electricidad","t":"rotativo","s":"mmm.......MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMM...TTT....nNNNNnn....M..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn....M...TTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NnNNNnn....M..TTTTT..mMMMMmmM......MMMMM..TTTTT..NNNNNnn.......TTTTT..NNNNnnn....."},{"f":19,"n":"Grupo 6 · Fonta-clima 1","t":"rotativo","s":"mmm.......MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMM...TTT....nNNNNnn....M..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn....M...TTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NnNNNnn....M..TTTTT..mMMMMmmM......MMMMM..TTTTT..NNNNNnn.......TTTTT..MMMMmmm....."},{"f":20,"n":"Grupo 6 · Fonta-clima 2","t":"rotativo","s":"mmm.......MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMM...TTT....nNNNNnn....M..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn....M...TTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NnNNNnn....M..TTTTT..mMMMMmmM......MMMMM..TTTTT..NNNNNnn.......TTTTT..MMMMmmm....."},{"f":21,"n":"Grupo 7 · Electricidad","t":"rotativo","s":"...TT.TT..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMnn...TTTT..NNNNNnn....M..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNnNnn....M..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..T.TTT..NNNNNnn...MM...TTTT..MMMMMmmMM.....MMMMM..TTTTT..nNnNNnn.......MMMM...TTTT."},{"f":22,"n":"Grupo 7 · Fonta-clima 1","t":"rotativo","s":"...TT.TT..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMnn...TTTT..NNNNNnn....M..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNnNnn....M..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..T.TTT..NNNNNnn...MM...TTTT..MMMMMmmMM.....MMMMM..TTTTT..nNnNNnn.......MMMM...TTTT."},{"f":23,"n":"Grupo 7 · Fonta-clima 2","t":"rotativo","s":"...TT.TT..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMnn...TTTT..NNNNNnn....M..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNnNnn....M..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..TTTTT..NNNNNnn...MM..TTTTT..MMMMMmmMM.....MMMMM..T.TTT..NNNNNnn...MM...TTTT..MMMMMmmMM.....MMMMM..TTTTT..nNnNNnn.......MMMM...TTTT."},{"f":24,"n":"Oficina técnica 1","t":"lv","s":"...MM.MM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMM...MMM.....MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMM.M...MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..M.MMM..MMMMM..MMMMM...MMMM..MMMMM..MMMMM..MMMMM..MMMMM...M.MM..MMMMM..MMMM...MMMM."},{"f":25,"n":"Oficina técnica 2","t":"lv","s":"...MM.MM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMM...MMM.....MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMM.M...MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..M.MMM..MMMMM..MMMMM...MMMM..MMMMM..MMMMM..MMMMM..MMMMM...M.MM..MMMMM..MMMM...MMMM."},{"f":26,"n":"Administrativo 1","t":"lv","s":"...MM.MM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMM...MMM.....MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMM.M...MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..M.MMM..MMMMM..MMMMM...MMMM..MMMMM..MMMMM..MMMMM..MMMMM...M.MM..MMMMM..MMMM...MMMM."},{"f":27,"n":"Administrativo 2","t":"lv","s":"...MM.MM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMM...MMM.....MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMM.M...MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..M.MMM..MMMMM..MMMMM...MMMM..MMMMM..MMMMM..MMMMM..MMMMM...M.MM..MMMMM..MMMM...MMMM."},{"f":28,"n":"Jefe sup. obras","t":"lv","s":"...MM.MM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMM...MMM.....MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMM.M...MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..M.MMM..MMMMM..MMMMM...MMMM..MMMMM..MMMMM..MMMMM..MMMMM...M.MM..MMMMM..MMMM...MMMM."},{"f":29,"n":"Jefe de equipo 1","t":"lv","s":"...TT.TT..MMMMM..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMM...TTT.....MMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMM.M...TTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..M.MMM..TTTTT..MMMMM...TTTT..MMMMM..TTTTT..MMMMM..TTTTT...M.MM..TTTTT..MMMM...TTTT."},{"f":30,"n":"Jefe de equipo 2","t":"lv","s":"...MM.MM..TTTTT..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTT...MMM.....TTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTT.T...MMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..T.TTT..MMMMM..TTTTT...MMMM..TTTTT..MMMMM..TTTTT..MMMMM...T.TT..MMMMM..TTTT...MMMM."},{"f":31,"n":"Encargado","t":"lv","s":"...MM.MM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMM...MMM.....MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMM.M...MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..M.MMM..MMMMM..MMMMM...MMMM..MMMMM..MMMMM..MMMMM..MMMMM...M.MM..MMMMM..MMMM...MMMM."},{"f":32,"n":"Almacenero","t":"lv","s":"...MM.MM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMM...MMM.....MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMM.M...MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..M.MMM..MMMMM..MMMMM...MMMM..MMMMM..MMMMM..MMMMM..MMMMM...M.MM..MMMMM..MMMM...MMMM."},{"f":33,"n":"Jefe de equipo TIC","t":"lv","s":"...MM.MM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMM...MMM.....MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMM.M...MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..M.MMM..MMMMM..MMMMM...MMMM..MMMMM..MMMMM..MMMMM..MMMMM...M.MM..MMMMM..MMMM...MMMM."},{"f":34,"n":"TIC 1","t":"lv","s":"...MM.MM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMM...MMM.....MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMM.M...MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..M.MMM..MMMMM..MMMMM...MMMM..MMMMM..MMMMM..MMMMM..MMMMM...M.MM..MMMMM..MMMM...MMMM."},{"f":35,"n":"TIC 2","t":"lv","s":"...MM.MM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMM...MMM.....MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMM.M...MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..M.MMM..MMMMM..MMMMM...MMMM..MMMMM..MMMMM..MMMMM..MMMMM...M.MM..MMMMM..MMMM...MMMM."},{"f":36,"n":"GTC","t":"lv","s":"...MM.MM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMM...MMM.....MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMM.M...MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..M.MMM..MMMMM..MMMMM...MMMM..MMMMM..MMMMM..MMMMM..MMMMM...M.MM..MMMMM..MMMM...MMMM."},{"f":37,"n":"PCI 1","t":"lv","s":"...MM.MM..TTTTT..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTT...MMM.....TTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTT.T...MMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..T.TTT..MMMMM..TTTTT...MMMM..TTTTT..MMMMM..TTTTT..MMMMM...T.TT..MMMMM..TTTT...MMMM."},{"f":38,"n":"PCI 2","t":"lv","s":"...TT.TT..MMMMM..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMM...TTT.....MMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMM.M...TTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..M.MMM..TTTTT..MMMMM...TTTT..MMMMM..TTTTT..MMMMM..TTTTT...M.MM..TTTTT..MMMM...TTTT."},{"f":39,"n":"Mobiliario","t":"lv","s":"...MM.MM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMM...MMM.....MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMM.M...MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..M.MMM..MMMMM..MMMMM...MMMM..MMMMM..MMMMM..MMMMM..MMMMM...M.MM..MMMMM..MMMM...MMMM."},{"f":40,"n":"Mobiliario / cerrajería 1","t":"lv","s":"...MM.MM..TTTTT..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTT...MMM.....TTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTT.T...MMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..T.TTT..MMMMM..TTTTT...MMMM..TTTTT..MMMMM..TTTTT..MMMMM...T.TT..MMMMM..TTTT...MMMM."},{"f":41,"n":"Nuevo ingreso / polivalente 1","t":"lv","s":"...MM.MM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMM...MMM.....MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMM.M...MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..M.MMM..MMMMM..MMMMM...MMMM..MMMMM..MMMMM..MMMMM..MMMMM...M.MM..MMMMM..MMMM...MMMM."},{"f":42,"n":"Nuevo ingreso / polivalente 2","t":"lv","s":"...MM.MM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMM...MMM.....MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMM.M...MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..M.MMM..MMMMM..MMMMM...MMMM..MMMMM..MMMMM..MMMMM..MMMMM...M.MM..MMMMM..MMMM...MMMM."},{"f":43,"n":"Mobiliario / cerrajería 2","t":"lv","s":"...TT.TT..MMMMM..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMM...TTT.....MMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMM.M...TTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..MMMMM..TTTTT..M.MMM..TTTTT..MMMMM...TTTT..MMMMM..TTTTT..MMMMM..TTTTT...M.MM..TTTTT..MMMM...TTTT."},{"f":44,"n":"Cerrajero","t":"lv","s":"...MM.MM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMM...MMM.....MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMM.M...MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..M.MMM..MMMMM..MMMMM...MMMM..MMMMM..MMMMM..MMMMM..MMMMM...M.MM..MMMMM..MMMM...MMMM."},{"f":45,"n":"Pintor","t":"lv","s":"...MM.MM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMM...MMM.....MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMM.M...MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..M.MMM..MMMMM..MMMMM...MMMM..MMMMM..MMMMM..MMMMM..MMMMM...M.MM..MMMMM..MMMM...MMMM."},{"f":46,"n":"Albañil","t":"lv","s":"...MM.MM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMM...MMM.....MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMM.M...MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..M.MMM..MMMMM..MMMMM...MMMM..MMMMM..MMMMM..MMMMM..MMMMM...M.MM..MMMMM..MMMM...MMMM."},{"f":47,"n":"Jardinero 1","t":"lv","s":"...MM.MM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMM...MMM.....MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMM.M...MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..M.MMM..MMMMM..MMMMM...MMMM..MMMMM..MMMMM..MMMMM..MMMMM...M.MM..MMMMM..MMMM...MMMM."},{"f":48,"n":"Jardinero 2","t":"lv","s":"...MM.MM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMM...MMM.....MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMM.M...MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..M.MMM..MMMMM..MMMMM...MMMM..MMMMM..MMMMM..MMMMM..MMMMM...M.MM..MMMMM..MMMM...MMMM."},{"f":49,"n":"Clima de mañana 2","t":"lv","s":"...MM.MM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMM...MMM.....MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMM.M...MMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..MMMMM..M.MMM..MMMMM..MMMMM...MMMM..MMMMM..MMMMM..MMMMM..MMMMM...M.MM..MMMMM..MMMM...MMMM."}];
 const COD_CUAD27 = { ".": "D", M: "M", T: "T", N: "N", m: "MT", n: "TN" };
+/* Un puesto lleva plus de turnicidad si alterna turnos distintos (mañana,
+   tarde, noche), sea rotativo o de lunes a viernes (PCI, mobiliario,
+   jefes de equipo). Los de turno fijo, no. */
+function turnicidadFila(fila) {
+  const r = CUADRANTE_2027.find(x => x.f === fila);
+  if (!r) return false;
+  const t = new Set();
+  for (const c of r.s) {
+    if (c === "M" || c === "m") t.add("M");
+    if (c === "T" || c === "m" || c === "n") t.add("T");
+    if (c === "N" || c === "n") t.add("N");
+  }
+  return t.size > 1;
+}
+function crearParametrosAnio(y, prev) {
+  const b = heredaPersonales(parametrosBase(y), y, prev);
+  const t = tablaRevisada(y, prev);
+  if (t.factor !== 1) Object.assign(b, {
+    salarioBase: t.salarioBase,
+    plusActividad: t.plusActividad,
+    horaExtraValor: t.horaExtraValor
+  });
+  return b;
+}
 function filaCuadrante2027(fila) {
   const r = CUADRANTE_2027.find(x => x.f === fila);
   if (!r) return null;
@@ -6974,6 +7077,12 @@ function App() {
     setPerfil(prev => Object.assign({}, prev, {
       puesto2027: fila,
       tipoCuadrante: fr.t
+    }));
+    const tur = turnicidadFila(fila);
+    setParametros(prev => Object.assign({}, prev, {
+      2027: Object.assign({}, prev[2027] || crearParametrosAnio(2027, prev), {
+        turnosRotativos: tur
+      })
     }));
   };
   const copiarMes = (origen, destino, alinearSemana) => setCuadrante(prev => {
@@ -7451,6 +7560,7 @@ function App() {
       marginTop: 2
     }
   }, (perfil.nombre ? perfil.nombre.trim() + " · " : "") + (perfil.categoria || "Oficial 1ª") + (perfil.nombre ? "" : " · Mantenimiento SC HUT"))), /*#__PURE__*/React.createElement("select", {
+    className: "sel-osc",
     value: year,
     onChange: e => cambiarAnio(Number(e.target.value)),
     style: {
@@ -7661,6 +7771,9 @@ function App() {
     avisoBackup: avisoBackup,
     setTurnosRotativos: v => setField("turnosRotativos", v),
     setPagasProrrateadas: v => setField("pagasProrrateadas", v),
+    onCargar2027: f => {
+      cargarCuadrante2027(f);
+    },
     turnos: turnos,
     setTurnos: setTurnos,
     perfil: perfil,

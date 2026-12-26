@@ -410,7 +410,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.39 · diciembre 2026";
+const VERSION = "v15.40 · diciembre 2026";
 /* Novedades: la primera entrada es la de la versión actual. Se muestran una
    vez en la pantalla principal después de actualizar. Añadir una línea en
    cada versión que interese contar a los compañeros. */
@@ -419,6 +419,11 @@ const VERSION = "v15.39 · diciembre 2026";
    fecha en formato AAAA-MM-DD. */
 const DIAS_NOVEDADES = 15;
 const NOVEDADES = [{
+  v: "v15.40",
+  fecha: "2026-12-26",
+  cortos: ["Importar Excel más seguro"],
+  cambios: ["Al importar un cuadrante en Excel, la app enseña cuántos días cambian, avisa de meses repetidos o códigos raros y no aplica nada hasta que esté bien. Se conservan tus vacaciones y días de exceso.", "Un mes con muy pocos días marcados ya no cuenta como rellenado, así el aviso de jornada no sale antes de tiempo."]
+}, {
   v: "v15.39",
   fecha: "2026-12-26",
   cortos: ["Abre en el año en curso", "Más seguridad con tus datos", "Colores más legibles"],
@@ -1454,7 +1459,11 @@ function revisionJornada(year, cuadrante, turnos, festivos, tipoCuadrante, anual
   const lv = tipoCuadrante !== "rotativo";
   for (let m = 1; m <= 12; m++) {
     const cm = cuadrante && cuadrante[m];
-    const conCal = !!(cm && cm.some(c => c && c !== "D"));
+    /* Un mes cuenta como rellenado si tiene al menos 8 días marcados
+       (turnos, vacaciones o exceso); con menos se trata como sin rellenar y
+       el año no se da por completo. */
+    const marcados = cm ? cm.filter(c => c && c !== "D").length : 0;
+    const conCal = marcados >= 8;
     if (!conCal) {
       mesesSinCal.push(m);
       continue;
@@ -1894,6 +1903,12 @@ function parsearExcel(buf, codigosValidos) {
   const norm = MESES.map(m => m.toUpperCase());
   const res = {};
   let n = 0;
+  /* Problemas que se enseñan antes de aplicar: meses repetidos y códigos
+     que la app no conoce. Las celdas vacías se cuentan aparte (se toman
+     como libre). */
+  const duplicados = [];
+  const desconocidos = [];
+  const vacias = [];
   for (let i = 0; i < filas.length; i++) {
     const fila = filas[i];
     if (!fila || !fila.length) continue;
@@ -1904,10 +1919,24 @@ function parsearExcel(buf, codigosValidos) {
       break;
     }
     if (idx === -1) continue;
+    if (res[idx + 1]) duplicados.push(idx + 1);
     const cods = [];
     for (let c = 1; c <= 31; c++) {
       let v = String(fila[c] || "").trim().toUpperCase();
-      if (!v || codigosValidos.indexOf(v) === -1) v = "D";
+      if (!v) {
+        vacias.push({
+          m: idx + 1,
+          d: c
+        });
+        v = "D";
+      } else if (codigosValidos.indexOf(v) === -1) {
+        desconocidos.push({
+          m: idx + 1,
+          d: c,
+          v: v
+        });
+        v = "D";
+      }
       cods.push(v);
     }
     res[idx + 1] = cods;
@@ -1915,7 +1944,10 @@ function parsearExcel(buf, codigosValidos) {
   }
   return {
     resultado: res,
-    encontrados: n
+    encontrados: n,
+    duplicados: duplicados,
+    desconocidos: desconocidos,
+    vacias: vacias
   };
 }
 
@@ -2897,10 +2929,11 @@ function Bienvenida({
       display: "flex",
       flexDirection: "column",
       alignItems: "center",
-      justifyContent: "center",
+      justifyContent: "flex-start",
       padding: 24,
       textAlign: "center",
-      overflow: "hidden"
+      overflowX: "hidden",
+      overflowY: "auto"
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
@@ -2909,7 +2942,9 @@ function Bienvenida({
       display: "flex",
       flexDirection: "column",
       alignItems: "center",
-      marginBottom: grande ? 150 : 110
+      marginTop: "auto",
+      marginBottom: "auto",
+      paddingBottom: grande ? 150 : 110
     }
   }, /*#__PURE__*/React.createElement("div", {
     className: "emblema-gira"
@@ -4813,6 +4848,7 @@ function TabCalendario({
   puesto2027,
   onSubirExcel,
   importPreview,
+  importInfo,
   importError,
   onConfirmar,
   onCancelar,
@@ -5282,7 +5318,34 @@ function TabCalendario({
       color: C.gris,
       marginBottom: 9
     }
-  }, Object.keys(importPreview).map(m => MESES[m - 1]).join(", ")), /*#__PURE__*/React.createElement("div", {
+  }, Object.keys(importPreview).map(m => MESES[m - 1]).join(", ") + (importInfo ? " de " + importInfo.anio : "")), importInfo && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 11.5,
+      color: C.grafito,
+      lineHeight: 1.5,
+      marginBottom: 9
+    }
+  }, /*#__PURE__*/React.createElement("div", null, importInfo.cambios + " días cambiarán de turno."), importInfo.conservados > 0 && /*#__PURE__*/React.createElement("div", null, importInfo.conservados + " días de vacaciones o exceso que ya tienes se conservan."), importInfo.vacias > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: C.gris
+    }
+  }, importInfo.vacias + " casillas vacías se toman como libre (D)."), importInfo.duplicados.length > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: C.rojo,
+      fontWeight: 600
+    }
+  }, "Meses repetidos en el Excel: " + importInfo.duplicados.map(m => MESES[m - 1]).join(", ") + ". Deja una sola fila por mes."), importInfo.desconocidos.length > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: C.rojo,
+      fontWeight: 600
+    }
+  }, "Códigos que la app no conoce: " + importInfo.desconocidos.slice(0, 6).map(x => x.d + " " + MESES_CORTO[x.m - 1].toLowerCase() + " «" + x.v + "»").join(", ") + (importInfo.desconocidos.length > 6 ? " y " + (importInfo.desconocidos.length - 6) + " más" : "") + ". Corrígelos en el Excel o crea ese turno en Ajustes › Horarios."), importInfo.sobrantes.length > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: C.rojo,
+      fontWeight: 600
+    }
+  }, "Hay turnos en días que no existen: " + importInfo.sobrantes.slice(0, 6).join(", ") + ".")), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: 8
@@ -5293,8 +5356,8 @@ function TabCalendario({
     }
   }, /*#__PURE__*/React.createElement(Boton, {
     ancho: true,
-    color: C.verde,
-    onClick: onConfirmar
+    color: importInfo && importInfo.bloquear ? C.gris : C.verde,
+    onClick: () => importInfo && importInfo.bloquear ? window.alert("Corrige primero los problemas marcados en rojo.") : onConfirmar()
   }, /*#__PURE__*/React.createElement(IcCheck, {
     size: 13
   }), " Aplicar")), /*#__PURE__*/React.createElement("div", {
@@ -7308,6 +7371,7 @@ function App() {
       })
     });
   });
+  const [importInfo, setImportInfo] = useState(null);
   const subirExcel = async e => {
     const file = e.target.files[0];
     if (!file) return;
@@ -7319,6 +7383,38 @@ function App() {
         setImportError("No se ha reconocido el formato. Se esperaba una fila por mes con el código de turno de cada día.");
         return;
       }
+      /* Se recortan los días que no existen en el mes y se cuentan los
+         cambios y los días de vacaciones o exceso que se conservarán. */
+      const anio = year;
+      const actual = cuadrante[anio] || {};
+      let cambios = 0,
+        conservados = 0;
+      const sobrantes = [];
+      Object.keys(r.resultado).forEach(k => {
+        const m = Number(k);
+        const nd = daysInMonth(anio, m);
+        r.resultado[m].slice(nd).forEach((c, i) => {
+          if (c !== "D") sobrantes.push(m + "/" + (nd + i + 1));
+        });
+        r.resultado[m] = r.resultado[m].slice(0, nd);
+        const v = actual[m] || [];
+        r.resultado[m].forEach((c, i) => {
+          const t = turnos[v[i]];
+          if (t && (t.esVacacion || t.esExceso)) {
+            if (c !== v[i]) conservados++;
+          } else if ((v[i] || "D") !== c) cambios++;
+        });
+      });
+      setImportInfo({
+        anio: anio,
+        cambios: cambios,
+        conservados: conservados,
+        duplicados: r.duplicados,
+        desconocidos: r.desconocidos,
+        vacias: r.vacias.filter(x => x.d <= daysInMonth(anio, x.m)).length,
+        sobrantes: sobrantes,
+        bloquear: r.duplicados.length > 0 || r.desconocidos.length > 0 || sobrantes.length > 0
+      });
       setImportPreview(r.resultado);
     } catch (err) {
       setImportError("No se ha podido leer el archivo. Comprueba que es un Excel válido.");
@@ -7326,11 +7422,24 @@ function App() {
     e.target.value = "";
   };
   const confirmarImport = () => {
-    if (!importPreview) return;
-    setCuadrante(prev => Object.assign({}, prev, {
-      [year]: Object.assign({}, prev[year] || {}, importPreview)
-    }));
+    if (!importPreview || !importInfo || importInfo.bloquear) return;
+    const anio = importInfo.anio;
+    setCuadrante(prev => {
+      const viejo = prev[anio] || {};
+      const yr = Object.assign({}, viejo);
+      Object.keys(importPreview).forEach(k => {
+        const v = viejo[k] || [];
+        yr[k] = importPreview[k].map((c, i) => {
+          const t = turnos[v[i]];
+          return t && (t.esVacacion || t.esExceso) ? v[i] : c;
+        });
+      });
+      return Object.assign({}, prev, {
+        [anio]: yr
+      });
+    });
     setImportPreview(null);
+    setImportInfo(null);
   };
 
   /* ---------- Copia de seguridad ---------- */
@@ -7876,9 +7985,13 @@ function App() {
     puesto2027: perfil.puesto2027 || null,
     onSubirExcel: subirExcel,
     importPreview: importPreview,
+    importInfo: importInfo,
     importError: importError,
     onConfirmar: confirmarImport,
-    onCancelar: () => setImportPreview(null),
+    onCancelar: () => {
+      setImportPreview(null);
+      setImportInfo(null);
+    },
     onLimpiar: m => {
       setMes(m);
       setLimpiezaAbierta(true);

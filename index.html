@@ -427,7 +427,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.42 · diciembre 2026";
+const VERSION = "v15.43 · diciembre 2026";
 /* Novedades: la primera entrada es la de la versión actual. Se muestran una
    vez en la pantalla principal después de actualizar. Añadir una línea en
    cada versión que interese contar a los compañeros. */
@@ -436,6 +436,11 @@ const VERSION = "v15.42 · diciembre 2026";
    fecha en formato AAAA-MM-DD. */
 const DIAS_NOVEDADES = 15;
 const NOVEDADES = [{
+  v: "v15.43",
+  fecha: "2026-12-26",
+  cortos: ["Letra más grande"],
+  cambios: ["La letra es algo más grande en toda la app, también en Normal."]
+}, {
   v: "v15.42",
   fecha: "2026-12-26",
   cortos: ["Letra grande sin desordenar"],
@@ -6852,17 +6857,17 @@ const enlaceBtn = {
 const TAMANOS_LETRA = [{
   id: "normal",
   nombre: "Normal",
-  zoom: 1,
+  zoom: 1.15,
   muestra: 13
 }, {
   id: "grande",
   nombre: "Grande",
-  zoom: 1.2,
+  zoom: 1.35,
   muestra: 13
 }, {
   id: "muygrande",
   nombre: "Muy grande",
-  zoom: 1.4,
+  zoom: 1.55,
   muestra: 13
 }];
 function zoomLetra(id) {
@@ -8079,7 +8084,8 @@ function App() {
         border: "none",
         borderRadius: "9px 9px 0 0",
         padding: "8px 2px",
-        fontSize: 11.5,
+        /* Las pestañas crecen como mucho un 30 % para que quepan las cinco. */
+        fontSize: Math.min(window.__escalaLetra || 1, 1.3) * 11.5 + "px",
         fontWeight: 600,
         display: "flex",
         flexDirection: "column",

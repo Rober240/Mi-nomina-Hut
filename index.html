@@ -410,7 +410,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.40 · diciembre 2026";
+const VERSION = "v15.41 · diciembre 2026";
 /* Novedades: la primera entrada es la de la versión actual. Se muestran una
    vez en la pantalla principal después de actualizar. Añadir una línea en
    cada versión que interese contar a los compañeros. */
@@ -419,6 +419,11 @@ const VERSION = "v15.40 · diciembre 2026";
    fecha en formato AAAA-MM-DD. */
 const DIAS_NOVEDADES = 15;
 const NOVEDADES = [{
+  v: "v15.41",
+  fecha: "2026-12-26",
+  cortos: ["Vacaciones por fechas"],
+  cambios: ["En Turnos, «Vacaciones o exceso por fechas»: eliges desde y hasta, la app dice cuántos días y horas vas a marcar y lo hace de una vez. Por defecto solo en los días que tienes turno. Con botón de deshacer."]
+}, {
   v: "v15.40",
   fecha: "2026-12-26",
   cortos: ["Importar Excel más seguro"],
@@ -4837,6 +4842,203 @@ function TabTurnos({
 /* ============================================================
    PESTAÑA · CALENDARIO
    ============================================================ */
+/* Marcar vacaciones o días de exceso de una fecha a otra. Por defecto solo
+   en los días que tienen turno: una vacación en un día libre no libra nada. */
+function MarcarRango({
+  year,
+  cuad,
+  turnos,
+  onAplicar,
+  onDeshacer,
+  hayDeshacer
+}) {
+  const hoy = new Date();
+  const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const ini0 = iso(hoy.getFullYear() === year ? hoy : new Date(year, 0, 1));
+  const [cod, setCod] = useState("V");
+  const [desde, setDesde] = useState(ini0);
+  const [hasta, setHasta] = useState(ini0);
+  const [soloTurno, setSoloTurno] = useState(true);
+  const [hecho, setHecho] = useState("");
+  useEffect(() => {
+    const i = iso(new Date().getFullYear() === year ? new Date() : new Date(year, 0, 1));
+    setDesde(i);
+    setHasta(i);
+  }, [year]);
+  const dias = [];
+  const d0 = new Date(desde + "T00:00:00"),
+    d1 = new Date(hasta + "T00:00:00");
+  const valido = !isNaN(d0) && !isNaN(d1) && d0 <= d1 && d0.getFullYear() === year && d1.getFullYear() === year;
+  if (valido) for (let d = new Date(d0); d <= d1; d.setDate(d.getDate() + 1)) dias.push({
+    m: d.getMonth() + 1,
+    d: d.getDate()
+  });
+  let n = 0,
+    horas = 0,
+    saltados = 0,
+    yaMarcados = 0;
+  dias.forEach(x => {
+    const c = cuad[x.m] && cuad[x.m][x.d - 1] || "D";
+    const t = turnos[c];
+    if (c === cod) {
+      yaMarcados++;
+      return;
+    }
+    if (soloTurno && (!t || !(t.horas > 0) || t.esVacacion || t.esExceso)) {
+      saltados++;
+      return;
+    }
+    n++;
+    horas += t && !t.esVacacion && !t.esExceso ? t.horas || 0 : 0;
+  });
+  const ctrl = {
+    width: "100%",
+    minHeight: 44,
+    padding: "8px 10px",
+    borderRadius: 8,
+    border: "1px solid " + C.arena2,
+    background: "#fff",
+    fontFamily: FS,
+    fontSize: 15,
+    color: C.grafito,
+    boxSizing: "border-box"
+  };
+  const et = t => /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 11,
+      color: C.gris,
+      marginBottom: 3
+    }
+  }, t);
+  return /*#__PURE__*/React.createElement(Card, {
+    style: {
+      marginBottom: 14
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 6,
+      marginBottom: 10
+    }
+  }, [["V", "Vacaciones"], ["EX", "Días de exceso"]].filter(o => turnos[o[0]]).map(o => {
+    const act = cod === o[0];
+    return /*#__PURE__*/React.createElement("button", {
+      key: o[0],
+      onClick: () => setCod(o[0]),
+      style: {
+        flex: 1,
+        minHeight: 44,
+        borderRadius: 8,
+        border: "2px solid " + (act ? turnos[o[0]].color : C.arena2),
+        background: act ? turnos[o[0]].color : "#fff",
+        color: act ? textoSobre(turnos[o[0]].color) : C.grafito,
+        fontFamily: FS,
+        fontSize: 14,
+        fontWeight: 700,
+        cursor: "pointer"
+      }
+    }, o[1]);
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      marginBottom: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      minWidth: 0
+    }
+  }, et("Desde"), /*#__PURE__*/React.createElement("input", {
+    type: "date",
+    value: desde,
+    min: year + "-01-01",
+    max: year + "-12-31",
+    onChange: e => {
+      setDesde(e.target.value);
+      if (e.target.value > hasta) setHasta(e.target.value);
+    },
+    style: ctrl
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      minWidth: 0
+    }
+  }, et("Hasta"), /*#__PURE__*/React.createElement("input", {
+    type: "date",
+    value: hasta,
+    min: desde || year + "-01-01",
+    max: year + "-12-31",
+    onChange: e => setHasta(e.target.value),
+    style: ctrl
+  }))), /*#__PURE__*/React.createElement("label", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      fontFamily: FS,
+      fontSize: 12.5,
+      color: C.grafito,
+      marginBottom: 8,
+      minHeight: 36
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "checkbox",
+    checked: soloTurno,
+    onChange: e => setSoloTurno(e.target.checked),
+    style: {
+      width: 20,
+      height: 20
+    }
+  }), "Solo los días que tengo turno"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 12,
+      color: valido ? C.grafito : C.rojo,
+      lineHeight: 1.45,
+      marginBottom: 9
+    }
+  }, !valido ? "Elige dos fechas de " + year + ", la segunda igual o posterior a la primera." : n === 0 ? "No hay días que marcar en esas fechas." : "Se marcarán " + n + (n === 1 ? " día" : " días") + " como " + turnos[cod].nombre.toLowerCase() + (horas > 0 ? " (" + fmtNum(horas, 0) + " h de turno que dejas de trabajar)" : "") + "." + (saltados > 0 ? " Se saltan " + saltados + " días libres o ya marcados." : "") + (yaMarcados > 0 ? " " + yaMarcados + " ya lo estaban." : "")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 2
+    }
+  }, /*#__PURE__*/React.createElement(Boton, {
+    ancho: true,
+    color: valido && n > 0 ? C.verde : C.gris,
+    onClick: () => {
+      if (!valido || n === 0) return;
+      onAplicar(dias, cod, soloTurno);
+      setHecho("Marcados " + n + " días.");
+      setTimeout(() => setHecho(""), 3000);
+    }
+  }, "Marcar")), hayDeshacer && /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1
+    }
+  }, /*#__PURE__*/React.createElement(Boton, {
+    ancho: true,
+    secundario: true,
+    onClick: () => {
+      onDeshacer();
+      setHecho("Deshecho.");
+      setTimeout(() => setHecho(""), 3000);
+    }
+  }, "Deshacer"))), hecho && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: FS,
+      fontSize: 12,
+      color: C.verde,
+      fontWeight: 600,
+      marginTop: 8
+    }
+  }, hecho));
+}
 function TabCalendario({
   year,
   cuadrante,
@@ -4852,7 +5054,10 @@ function TabCalendario({
   importError,
   onConfirmar,
   onCancelar,
-  onLimpiar
+  onLimpiar,
+  onMarcarRango,
+  onDeshacerRango,
+  hayDeshacerRango
 }) {
   const [mes, setMes] = useState(new Date().getMonth() + 1);
   const [selDia, setSelDia] = useState(null);
@@ -5079,6 +5284,15 @@ function TabCalendario({
       }
     }, f.nombre, finde ? " · cae en fin de semana" : ""));
   })), /*#__PURE__*/React.createElement(Titulo, {
+    texto: "Vacaciones o exceso por fechas"
+  }), /*#__PURE__*/React.createElement(MarcarRango, {
+    year: year,
+    cuad: cuadrante,
+    turnos: turnos,
+    onAplicar: onMarcarRango,
+    onDeshacer: onDeshacerRango,
+    hayDeshacer: hayDeshacerRango
+  }), /*#__PURE__*/React.createElement(Titulo, {
     texto: "Cuadrante 2027 por grupo"
   }), /*#__PURE__*/React.createElement(Card, {
     style: {
@@ -7372,6 +7586,37 @@ function App() {
     });
   });
   const [importInfo, setImportInfo] = useState(null);
+  /* Marcar por fechas, con un paso de deshacer. */
+  const [deshacerRango, setDeshacerRango] = useState(null);
+  const marcarRango = (dias, cod, soloTurno) => {
+    const viejo = cuadrante[year] || {};
+    setDeshacerRango({
+      anio: year,
+      antes: viejo
+    });
+    const yr = Object.assign({}, viejo);
+    dias.forEach(x => {
+      const nd = daysInMonth(year, x.m);
+      const arr = (yr[x.m] || []).slice();
+      while (arr.length < nd) arr.push("D");
+      const c = arr[x.d - 1] || "D";
+      const t = turnos[c];
+      if (soloTurno && (!t || !(t.horas > 0) || t.esVacacion || t.esExceso)) return;
+      arr[x.d - 1] = cod;
+      yr[x.m] = arr;
+    });
+    setCuadrante(prev => Object.assign({}, prev, {
+      [year]: yr
+    }));
+  };
+  const deshacerMarcado = () => {
+    if (!deshacerRango) return;
+    const d = deshacerRango;
+    setCuadrante(prev => Object.assign({}, prev, {
+      [d.anio]: d.antes
+    }));
+    setDeshacerRango(null);
+  };
   const subirExcel = async e => {
     const file = e.target.files[0];
     if (!file) return;
@@ -7986,6 +8231,9 @@ function App() {
     onSubirExcel: subirExcel,
     importPreview: importPreview,
     importInfo: importInfo,
+    onMarcarRango: marcarRango,
+    onDeshacerRango: deshacerMarcado,
+    hayDeshacerRango: !!(deshacerRango && deshacerRango.anio === year),
     importError: importError,
     onConfirmar: confirmarImport,
     onCancelar: () => {

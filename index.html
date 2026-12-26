@@ -410,7 +410,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.38 · diciembre 2026";
+const VERSION = "v15.39 · diciembre 2026";
 /* Novedades: la primera entrada es la de la versión actual. Se muestran una
    vez en la pantalla principal después de actualizar. Añadir una línea en
    cada versión que interese contar a los compañeros. */
@@ -419,6 +419,11 @@ const VERSION = "v15.38 · diciembre 2026";
    fecha en formato AAAA-MM-DD. */
 const DIAS_NOVEDADES = 15;
 const NOVEDADES = [{
+  v: "v15.39",
+  fecha: "2026-12-26",
+  cortos: ["Abre en el año en curso", "Más seguridad con tus datos", "Colores más legibles"],
+  cambios: ["La app se abre en el año en curso (en enero, directamente en 2027).", "Si un dato no se puede leer o guardar, la app avisa y no lo sobrescribe. La copia sin conexión ya no se estropea si la web falla un momento.", "Turnos claros (vacaciones, exceso, libre) con letra oscura para que se lean mejor. En letra Muy grande, las fichas de Mes pasan a dos columnas.", "Aviso cuando un año no tiene festivos cargados. El puesto del cuadrante ya no viene elegido de serie."]
+}, {
   v: "v15.38",
   fecha: "2026-12-19",
   cortos: ["Configuración del empleado", "Desplegables más visibles"],
@@ -477,6 +482,18 @@ const MESES_CORTO = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Se
 const DOW_LETRA = ["D", "L", "M", "X", "J", "V", "S"];
 
 /* ---------- Turnos reales del servicio ---------- */
+/* Texto legible sobre un color: blanco si contrasta lo suficiente (4,5:1),
+   si no, grafito. */
+function textoSobre(hex) {
+  const m = /^#?([0-9a-f]{6})/i.exec(hex || "");
+  if (!m) return "#fff";
+  const v = [0, 2, 4].map(i => {
+    const c = parseInt(m[1].substr(i, 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  });
+  const L = 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+  return 1.05 / (L + 0.05) >= 4.5 ? "#fff" : "#1F2933";
+}
 const TURNOS_DEFAULT = {
   M: {
     nombre: "Mañana",
@@ -995,7 +1012,11 @@ function horasNocturnasTurno(t) {
   const p = t.inicio.split(":").map(Number);
   const ini = p[0] * 60 + p[1];
   const fin = ini + t.horas * 60;
-  return Math.max(0, Math.min(fin, 30 * 60) - Math.max(ini, 22 * 60)) / 60;
+  /* Tramo de noche de 22:00 a 06:00 del día siguiente y, para turnos que
+     empiezan de madrugada, también de 00:00 a 06:00 del mismo día. Los
+     turnos M, T, N, MT y TN dan lo mismo que antes. */
+  const tramo = (a, b) => Math.max(0, Math.min(fin, b) - Math.max(ini, a));
+  return (tramo(22 * 60, 30 * 60) + tramo(0, 6 * 60) + tramo(46 * 60, 54 * 60)) / 60;
 }
 function fmtEUR(n) {
   return round2(n).toLocaleString("es-ES", {
@@ -3516,7 +3537,7 @@ function SelectorTurno({
         minWidth: 30,
         textAlign: "center",
         background: sel ? "#ffffff33" : t.color,
-        color: "#fff",
+        color: textoSobre(t.color),
         padding: "3px 5px",
         borderRadius: 5
       }
@@ -3530,14 +3551,14 @@ function SelectorTurno({
         fontFamily: FS,
         fontSize: 12,
         fontWeight: 600,
-        color: sel ? "#fff" : C.grafito
+        color: sel ? textoSobre(t.color) : C.grafito
       }
     }, t.nombre), /*#__PURE__*/React.createElement("span", {
       style: {
         display: "block",
         fontFamily: FM,
         fontSize: 10,
-        color: sel ? "#ffffffcc" : C.gris
+        color: sel ? textoSobre(t.color) : C.gris
       }
     }, t.horas > 0 ? t.horas + " h" : "sin jornada")));
   }))));
@@ -3720,7 +3741,7 @@ function construirInforme(tipo, ctx) {
       const n = val(nomA[i + 1]), b = val(ing[i + 1]);
       if (n !== null) { t[0] += x.liquido; t[1] += n; }
       if (n !== null && b !== null) { t[2] += n; t[3] += b; }
-      return [MESES_CORTO[i], x.liquido, n, b, n !== null ? n - x.liquido : null, n !== null && b !== null ? b - n : b !== null ? b - x.liquido : null];
+      return [MESES_CORTO[i], x.liquido, n, b, n !== null ? n - x.liquido : null, n !== null && b !== null ? b - n : null];
     });
     return { titulo: "Calculado, nómina y banco · " + year, archivo: "Comparativa_nomina_banco_" + year, secciones: [{ titulo: "Líquido mes a mes", cab: ["Mes", "Calculado", "Nómina", "Banco", "Nómina − app", "Banco − nómina"], fmts: ["t", "eur", "eur", "eur", "eur", "eur"], filas, total: ["Meses con nómina", t[0] || null, t[1] || null, t[3] || null, t[1] ? t[1] - t[0] : null, t[3] ? t[3] - t[2] : null], nota: "Nómina − app: negativo si la nómina es menor que lo calculado (margen de 1 € por redondeos). Banco − nómina: tiene que ser 0; si no hay nómina apuntada, la columna compara el banco con lo calculado. Los importes se apuntan en la pestaña Mes, apartado Contraste con la nómina y el banco." }] };
   }
@@ -3825,6 +3846,11 @@ function construirInforme(tipo, ctx) {
       let prev = null;
       if (d > 1) prev = cod(mm, d - 1);
       else if (mm > 1) prev = cod(mm - 1, daysInMonth(year, mm - 1));
+      else {
+        /* 1 de enero: lo que arrastra la noche del 31 de diciembre anterior. */
+        const ant = ctx.cuadAnterior && ctx.cuadAnterior[12];
+        prev = ant && ant[30] || null;
+      }
       return horasPorDia(tur(cod(mm, d)))[0] + (prev ? horasPorDia(tur(prev))[1] : 0);
     };
     const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
@@ -3909,7 +3935,7 @@ function TabParametros({
   onCargar2027
 }) {
   const [abierto, setAbierto] = useState("salario");
-  const [filaCfg, setFilaCfg] = useState(perfil.puesto2027 || 2);
+  const [filaCfg, setFilaCfg] = useState(perfil.puesto2027 || 0);
   const [nf, setNf] = useState({
     mes: 1,
     dia: 1,
@@ -4000,7 +4026,10 @@ function TabParametros({
       color: C.grafito,
       marginBottom: 6
     }
-  }, /*#__PURE__*/React.createElement("optgroup", {
+  }, /*#__PURE__*/React.createElement("option", {
+    value: 0,
+    disabled: true
+  }, "— Elige tu puesto —"), /*#__PURE__*/React.createElement("optgroup", {
     label: "Rotativos (con fines de semana)"
   }, CUADRANTE_2027.filter(r => r.t === "rotativo").map(r => /*#__PURE__*/React.createElement("option", {
     key: r.f,
@@ -4014,6 +4043,10 @@ function TabParametros({
     ancho: true,
     secundario: !!perfil.puesto2027 && filaCfg === perfil.puesto2027,
     onClick: () => {
+      if (!filaCfg) {
+        window.alert("Elige primero tu puesto en la lista.");
+        return;
+      }
       const r = CUADRANTE_2027.find(x => x.f === filaCfg);
       if (!window.confirm("Se cargarán los turnos de 2027 de «" + r.n + "» y se ajustará la turnicidad de 2027. Se conservan las vacaciones y los días de exceso. ¿Continuar?")) return;
       onCargar2027(filaCfg);
@@ -4686,7 +4719,7 @@ function TabTurnos({
         fontWeight: 700,
         fontSize: 14,
         background: t.color,
-        color: "#fff",
+        color: textoSobre(t.color),
         padding: "3px 9px",
         borderRadius: 6
       }
@@ -4794,7 +4827,7 @@ function TabCalendario({
   const [mesDestino, setMesDestino] = useState(new Date().getMonth() + 2 > 12 ? 1 : new Date().getMonth() + 2);
   const [copiado, setCopiado] = useState(null);
   const [alinear, setAlinear] = useState(true);
-  const [fila27, setFila27] = useState(puesto2027 || 2);
+  const [fila27, setFila27] = useState(puesto2027 || 0);
   const [cargado27, setCargado27] = useState(false);
   // Al cambiar de mes en el calendario, el origen le sigue: es lo que se espera
   useEffect(() => {
@@ -4950,14 +4983,14 @@ function TabCalendario({
       style: {
         fontFamily: FM,
         fontSize: 9,
-        color: trabajado ? "#ffffffcc" : especial ? C.rojo : C.gris
+        color: trabajado ? textoSobre(t.color) : especial ? C.rojo : C.gris
       }
     }, d), /*#__PURE__*/React.createElement("span", {
       style: {
         fontFamily: FM,
         fontSize: 12,
         fontWeight: 700,
-        color: trabajado ? "#fff" : cod === "D" ? C.arena2 : t.color
+        color: trabajado ? textoSobre(t.color) : cod === "D" ? "#A39A8C" : C.grafito
       }
     }, cod));
   })), fdm.length > 0 && /*#__PURE__*/React.createElement(Card, {
@@ -5038,7 +5071,10 @@ function TabCalendario({
       color: C.grafito,
       marginBottom: 9
     }
-  }, /*#__PURE__*/React.createElement("optgroup", {
+  }, /*#__PURE__*/React.createElement("option", {
+    value: 0,
+    disabled: true
+  }, "— Elige tu puesto —"), /*#__PURE__*/React.createElement("optgroup", {
     label: "Rotativos (con fines de semana)"
   }, CUADRANTE_2027.filter(r => r.t === "rotativo").map(r => /*#__PURE__*/React.createElement("option", {
     key: r.f,
@@ -5058,6 +5094,10 @@ function TabCalendario({
   }, "Cargado: ", (CUADRANTE_2027.find(r => r.f === puesto2027) || {}).n), /*#__PURE__*/React.createElement(Boton, {
     ancho: true,
     onClick: () => {
+      if (!fila27) {
+        window.alert("Elige primero tu puesto en la lista.");
+        return;
+      }
       const r = CUADRANTE_2027.find(x => x.f === fila27);
       if (!window.confirm("Se sustituirán los turnos de todo 2027 por los de «" + r.n + "». Se conservan las vacaciones y los días de exceso. ¿Continuar?")) return;
       onCargar2027(fila27);
@@ -6050,7 +6090,7 @@ function contrasteNomina(calc, nomina, banco) {
   const lineas = [];
   const nom = nomina > 0 ? nomina : 0;
   const ban = banco > 0 ? banco : 0;
-  const explica = (dif, otro) => dif < 0 ? " La " + otro + " es menor: te han pagado de menos, o la app suma algún concepto que tú no cobras. Revisa el interruptor de turnicidad y los turnos del calendario." : " La " + otro + " es mayor: falta algo por meter en la app, como horas extra, turnos de fin de semana o festivos.";
+  const explica = (dif, otro) => dif < 0 ? " La " + otro + " es menor que la estimación. Antes de pensar que falta dinero, revisa los conceptos, las horas, los pluses que se cobran el mes siguiente, la turnicidad y el IRPF." : " La " + otro + " es mayor: falta algo por meter en la app, como horas extra, turnos de fin de semana o festivos.";
   if (nom) {
     const d = nom - calc;
     const ok = Math.abs(d) < 1;
@@ -6130,7 +6170,7 @@ function PanelMes({ year, mes, res, exc, vac, heHoras, heManual, heImporte, ingr
   const excMes = conCal ? exc.excesoMes : 0;
   /* Con letra grande el ancho útil baja: tarjeta del líquido en vertical. */
   const estrecho = window.innerWidth / (Number(document.body.style.zoom) || 1) < 330;
-  const fichas = h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginBottom: 10 } },
+  const fichas = h("div", { style: { display: "grid", gridTemplateColumns: estrecho ? "repeat(2, minmax(0, 1fr))" : "repeat(3, minmax(0, 1fr))", gap: 6, marginBottom: 10 } },
     ficha("Horas", fmtNum(res.horasTrabajadas, 0), res.diasTrabajados + " días", C.verde, !(res.horasTrabajadas > 0)),
     ficha("Noches", fmtNum(res.horasNocturnasTrab || 0, 0) + " h", "de 22:00 a 06:00", C.grafito, !(res.horasNocturnasTrab > 0)),
     ficha("Dom. y fest.", fmtNum(hDF, 0) + " h", params.plusesMesSiguiente !== false ? "se cobran en " + sigMes : "se cobran este mes", C.rojo, !(hDF > 0)),
@@ -6686,7 +6726,7 @@ function ElegirGrupo2027({
   onCargar,
   onOcultar
 }) {
-  const [fila, setFila] = useState(2);
+  const [fila, setFila] = useState(0);
   return /*#__PURE__*/React.createElement("div", {
     style: {
       background: "#fff",
@@ -6725,7 +6765,10 @@ function ElegirGrupo2027({
       color: C.grafito,
       marginBottom: 8
     }
-  }, /*#__PURE__*/React.createElement("optgroup", {
+  }, /*#__PURE__*/React.createElement("option", {
+    value: 0,
+    disabled: true
+  }, "— Elige tu puesto —"), /*#__PURE__*/React.createElement("optgroup", {
     label: "Rotativos (con fines de semana)"
   }, CUADRANTE_2027.filter(r => r.t === "rotativo").map(r => /*#__PURE__*/React.createElement("option", {
     key: r.f,
@@ -6747,6 +6790,10 @@ function ElegirGrupo2027({
   }, /*#__PURE__*/React.createElement(Boton, {
     ancho: true,
     onClick: () => {
+      if (!fila) {
+        window.alert("Elige primero tu puesto en la lista.");
+        return;
+      }
       const r = CUADRANTE_2027.find(x => x.f === fila);
       if (!window.confirm("Se cargarán los turnos de 2027 de «" + r.n + "». Se conservan las vacaciones y los días de exceso que ya tengas. ¿Continuar?")) return;
       onCargar(fila);
@@ -6803,7 +6850,11 @@ function filaCuadrante2027(fila) {
   return out;
 }
 function App() {
-  const [year, setYear] = useState(2026);
+  /* Se abre en el año en curso si la app lo tiene; si no, en el más cercano. */
+  const [year, setYear] = useState(() => {
+    const y = new Date().getFullYear();
+    return ANIOS.indexOf(y) >= 0 ? y : y < ANIOS[0] ? ANIOS[0] : ANIOS[ANIOS.length - 1];
+  });
   const [tab, setTab] = useState("mes");
   const [mes, setMes] = useState(new Date().getMonth() + 1);
   const [cargado, setCargado] = useState(false);
@@ -6851,6 +6902,13 @@ function App() {
   }
 
   /* ---------- Carga inicial ---------- */
+  const lecturaFallida = useRef({});
+  const [clavesIlegibles, setClavesIlegibles] = useState([]);
+  const marcaLectura = (k, e) => {
+    if (e && /not found/.test(e.message || "")) return;
+    lecturaFallida.current[k] = true;
+    setClavesIlegibles(prev => prev.indexOf(k) >= 0 ? prev : prev.concat([k]));
+  };
   useEffect(() => {
     (async function () {
       try {
@@ -6860,43 +6918,63 @@ function App() {
           setTurnos(nt.turnos);
           if (nt.reparados.length) setAvisoTurnos(nt.reparados);
         }
-      } catch (e) {}
+      } catch (e) {
+        marcaLectura("turnos", e);
+      }
       try {
         const r = await window.storage.get("parametros");
         if (r && r.value) setParametros(rellenaFestivos(JSON.parse(r.value)));
-      } catch (e) {}
+      } catch (e) {
+        marcaLectura("parametros", e);
+      }
       try {
         const r = await window.storage.get("cuadrante");
         if (r && r.value) setCuadrante(JSON.parse(r.value));
-      } catch (e) {}
+      } catch (e) {
+        marcaLectura("cuadrante", e);
+      }
       try {
         const r = await window.storage.get("horasExtra");
         if (r && r.value) setHorasExtra(JSON.parse(r.value));
-      } catch (e) {}
+      } catch (e) {
+        marcaLectura("horasExtra", e);
+      }
       try {
         const r = await window.storage.get("ingresos");
         if (r && r.value) setIngresos(JSON.parse(r.value));
-      } catch (e) {}
+      } catch (e) {
+        marcaLectura("ingresos", e);
+      }
       try {
         const r = await window.storage.get("liquidosNomina");
         if (r && r.value) setLiquidosNomina(JSON.parse(r.value));
-      } catch (e) {}
+      } catch (e) {
+        marcaLectura("liquidosNomina", e);
+      }
       try {
         const r = await window.storage.get("guardias");
         if (r && r.value) setGuardias(JSON.parse(r.value));
-      } catch (e) {}
+      } catch (e) {
+        marcaLectura("guardias", e);
+      }
       try {
         const r = await window.storage.get("pagasEnMes");
         if (r && r.value) setPagasEnMes(JSON.parse(r.value));
-      } catch (e) {}
+      } catch (e) {
+        marcaLectura("pagasEnMes", e);
+      }
       try {
         const r = await window.storage.get("ajustesLiq");
         if (r && r.value) setAjustesLiq(JSON.parse(r.value));
-      } catch (e) {}
+      } catch (e) {
+        marcaLectura("ajustesLiq", e);
+      }
       try {
         const r = await window.storage.get("liqActiva");
         if (r && r.value) setLiqActiva(JSON.parse(r.value));
-      } catch (e) {}
+      } catch (e) {
+        marcaLectura("liqActiva", e);
+      }
       try {
         const r = await window.storage.get("perfil");
         if (r && r.value) setPerfil(Object.assign({
@@ -6904,21 +6982,43 @@ function App() {
           categoria: "Oficial 1ª",
           tipoCuadrante: "lv"
         }, JSON.parse(r.value)));
-      } catch (e) {}
+      } catch (e) {
+        marcaLectura("perfil", e);
+      }
       try {
         const r = await window.storage.get("criterioLiq");
         if (r && r.value) setCriterioLiq(JSON.parse(r.value));
-      } catch (e) {}
+      } catch (e) {
+        marcaLectura("criterioLiq", e);
+      }
+      /* El año con el que se abre la app (el actual) tiene que tener sus
+         parámetros, heredando los ajustes personales del año guardado más
+         cercano. */
+      setParametros(prev => prev[year] ? prev : Object.assign({}, prev, {
+        [year]: crearParametrosAnio(year, prev)
+      }));
       setCargado(true);
     })();
   }, []);
+  /* Fallos de guardado por clave: el aviso solo desaparece cuando todas
+     vuelven a guardarse bien. Una clave que no se pudo leer al arrancar no se
+     sobrescribe, para no perder los datos que haya. */
+  const [erroresGuardado, setErroresGuardado] = useState({});
   const guardar = useCallback(async (k, v) => {
+    if (lecturaFallida.current[k]) return;
     try {
       await window.storage.set(k, JSON.stringify(v), false);
-      setFalloGuardado(false);
+      setErroresGuardado(prev => {
+        if (!prev[k]) return prev;
+        const n = Object.assign({}, prev);
+        delete n[k];
+        return n;
+      });
     } catch (e) {
       console.error(e);
-      setFalloGuardado(true);
+      setErroresGuardado(prev => prev[k] ? prev : Object.assign({}, prev, {
+        [k]: true
+      }));
     }
   }, []);
   useEffect(() => {
@@ -7179,7 +7279,14 @@ function App() {
     }
     setLimpiezaAbierta(false);
   };
-  const addFestivo = (m, d, nombre) => setParametros(prev => {
+  const addFestivo = (m, d, nombre) => {
+    if (!Number.isInteger(m) || m < 1 || m > 12 || !Number.isInteger(d) || d < 1 || d > daysInMonth(year, m)) {
+      window.alert("Esa fecha no existe en " + year + ".");
+      return;
+    }
+    addFestivoOk(m, d, nombre);
+  };
+  const addFestivoOk = (m, d, nombre) => setParametros(prev => {
     const pa = prev[year] || parametrosBase(year);
     if ((pa.festivos || []).some(f => f.mes === m && f.dia === d)) return prev;
     const fs = (pa.festivos || []).concat([{
@@ -7609,7 +7716,19 @@ function App() {
     }, /*#__PURE__*/React.createElement(I, {
       size: 18
     }), t.label);
-  }))), falloGuardado && /*#__PURE__*/React.createElement("div", {
+  }))), clavesIlegibles.length > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      margin: "12px 14px 0",
+      padding: "11px 13px",
+      borderRadius: 10,
+      background: C.rojo + "14",
+      border: "1.5px solid " + C.rojo,
+      fontFamily: FS,
+      fontSize: 11.5,
+      lineHeight: 1.5,
+      color: C.rojo
+    }
+  }, /*#__PURE__*/React.createElement("b", null, "No se han podido leer algunos datos guardados (" + clavesIlegibles.join(", ") + ")."), " Para no perderlos, la app no los va a sobrescribir. Si tienes copia de seguridad, restáurala desde Ajustes."), (falloGuardado || Object.keys(erroresGuardado).length > 0) && /*#__PURE__*/React.createElement("div", {
     style: {
       margin: "12px 14px 0",
       padding: "11px 13px",
@@ -7646,7 +7765,19 @@ function App() {
     }
   }, "Cerrar aviso"), /*#__PURE__*/React.createElement(PanelAvisos, {
     avisos: avisos
-  }), /*#__PURE__*/React.createElement(AvisoVersion, null), tab === "mes" && !perfil.puesto2027 && !perfil.ocultarGrupo27 && /*#__PURE__*/React.createElement(ElegirGrupo2027, {
+  }), /*#__PURE__*/React.createElement(AvisoVersion, null), tab === "mes" && (p.festivos || []).length === 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      margin: "12px 14px 0",
+      padding: "10px 12px",
+      borderRadius: 10,
+      background: C.rojo + "10",
+      border: "1px solid " + C.rojo,
+      fontFamily: FS,
+      fontSize: 12,
+      lineHeight: 1.45,
+      color: C.grafito
+    }
+  }, /*#__PURE__*/React.createElement("b", null, "Festivos de " + year + " sin cargar."), " Mientras no estén, los festivos cuentan como días normales y la nómina y el exceso son provisionales. Añádelos en Ajustes › Festivos cuando se publique el calendario."), tab === "mes" && !perfil.puesto2027 && !perfil.ocultarGrupo27 && /*#__PURE__*/React.createElement(ElegirGrupo2027, {
     onCargar: f => {
       cargarCuadrante2027(f);
       cambiarAnio(2027);
@@ -7716,6 +7847,7 @@ function App() {
     mesInicial: mes,
     generar: (tipo, m) => conTrabajador(construirInforme(tipo, {
       year: year,
+      cuadAnterior: cuadrante[year - 1] || null,
       m: m,
       anual: anual,
       refer: refer,

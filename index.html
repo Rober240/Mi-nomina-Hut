@@ -427,7 +427,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.43 · diciembre 2026";
+const VERSION = "v15.44 · diciembre 2026";
 /* Novedades: la primera entrada es la de la versión actual. Se muestran una
    vez en la pantalla principal después de actualizar. Añadir una línea en
    cada versión que interese contar a los compañeros. */
@@ -436,6 +436,11 @@ const VERSION = "v15.43 · diciembre 2026";
    fecha en formato AAAA-MM-DD. */
 const DIAS_NOVEDADES = 15;
 const NOVEDADES = [{
+  v: "v15.44",
+  fecha: "2026-12-26",
+  cortos: ["Desglose más legible"],
+  cambios: ["Devengos, Deducciones y el resto de apartados desplegables tienen la letra más grande."]
+}, {
   v: "v15.43",
   fecha: "2026-12-26",
   cortos: ["Letra más grande"],
@@ -3108,14 +3113,14 @@ function Row({
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: FS,
-      fontSize: 13,
+      fontSize: 14.5,
       color: bold ? C.grafito : C.gris,
       fontWeight: bold ? 600 : 400
     }
   }, label), nota && /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: FS,
-      fontSize: 10.5,
+      fontSize: 11.5,
       color: C.gris,
       marginTop: 1,
       lineHeight: 1.35
@@ -3123,7 +3128,7 @@ function Row({
   }, nota)), /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: FM,
-      fontSize: big ? 19 : bold ? 15 : 13.5,
+      fontSize: big ? 20 : bold ? 16.5 : 15,
       fontWeight: bold || big ? 700 : 500,
       color: color || (neg ? C.rojo : C.grafito),
       whiteSpace: "nowrap"
@@ -3213,14 +3218,14 @@ function Plegable({
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: FS,
-      fontSize: 13,
+      fontSize: 15,
       fontWeight: 700,
       color: C.grafito
     }
   }, titulo), subtitulo && /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: FS,
-      fontSize: 10.5,
+      fontSize: 11.5,
       color: alerta ? C.rojo : C.gris,
       marginTop: 1
     }

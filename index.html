@@ -2924,7 +2924,7 @@ function Bienvenida({
   onCerrar
 }) {
   /* En pantallas bajas se reduce un poco para que no tape el dibujo. */
-  const grande = typeof window === "undefined" || window.innerHeight >= 720;
+  const grande = typeof window === "undefined" || window.innerHeight / (Number(document.body.style.zoom) || 1) >= 720;
   return /*#__PURE__*/React.createElement("div", {
     style: {
       position: "fixed",

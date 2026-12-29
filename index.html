@@ -427,7 +427,7 @@ const C = {
   gris: "#6B7280",
   rojo: "#9B2C2C"
 };
-const VERSION = "v15.44 · diciembre 2026";
+const VERSION = "v15.45 · diciembre 2026";
 /* Novedades: la primera entrada es la de la versión actual. Se muestran una
    vez en la pantalla principal después de actualizar. Añadir una línea en
    cada versión que interese contar a los compañeros. */
@@ -436,6 +436,11 @@ const VERSION = "v15.44 · diciembre 2026";
    fecha en formato AAAA-MM-DD. */
 const DIAS_NOVEDADES = 15;
 const NOVEDADES = [{
+  v: "v15.45",
+  fecha: "2026-12-29",
+  cortos: ["Aviso de regularización de IRPF"],
+  cambios: ["Si en diciembre la nómina no cuadra con la app, se avisa de que puede ser la regularización anual del IRPF. En enero, de que cambia el % de IRPF del año nuevo."]
+}, {
   v: "v15.44",
   fecha: "2026-12-26",
   cortos: ["Desglose más legible"],
@@ -3778,7 +3783,7 @@ function construirInforme(tipo, ctx) {
     if (r.conCalendario) secc.push({ titulo: "Exceso de jornada", kv: [["Horas trabajadas", r.horasTrabajadas, "h"], ["Corresponden", r.esperadaMes, "h", fmtNum(p.jornadaAnual, 0) + " h repartidas por días naturales"], ["Exceso del mes", r.excesoMes, "s1", "Orientativo: frente al reparto por días naturales"], ["Pendiente del año", anual.exceso, "s1", "Con el calendario del año entero, igual que en la pestaña Año"]] });
     const nomM = (ctx.nom || {})[m];
     if (ing[m] > 0 || nomM > 0) {
-      const cmpI = contrasteNomina(r.liquido, nomM, ing[m]);
+      const cmpI = contrasteNomina(r.liquido, nomM, ing[m], m);
       const kvC = [["Calculado por la app", r.liquido, "eur"]];
       if (nomM > 0) kvC.push(["Líquido de la nómina", nomM, "eur"]);
       if (ing[m] > 0) kvC.push(["Ingresado en el banco", ing[m], "eur"]);
@@ -5705,7 +5710,7 @@ function TabMes({
   const alterna = k => setAbiertos(prev => Object.assign({}, prev, {
     [k]: !prev[k]
   }));
-  const cmp = contrasteNomina(res.liquido, nomina, ingreso);
+  const cmp = contrasteNomina(res.liquido, nomina, ingreso, mes);
   const campoEuro = (label, valor, alCambiar) => /*#__PURE__*/React.createElement("div", {
     style: {
       marginBottom: 8
@@ -6395,8 +6400,12 @@ function TabMes({
    2) el líquido de la nómina frente a lo ingresado en el banco (tiene que
       coincidir al céntimo).
    Sin nómina apuntada, se compara directamente lo calculado con el banco. */
-function contrasteNomina(calc, nomina, banco) {
+function contrasteNomina(calc, nomina, banco, mes) {
   const lineas = [];
+  /* Diciembre: la empresa suele regularizar el IRPF de todo el año en la
+     última nómina. Enero: se calcula el % del año nuevo. En los dos casos la
+     diferencia puede venir solo del IRPF. */
+  const notaIRPF = mes === 12 ? " Ojo: en diciembre la empresa suele regularizar el IRPF de todo el año, y la retención de esta nómina puede ser muy distinta a la de otros meses. Mira el IRPF de tu nómina: si es la diferencia, no es un error de la nómina." : mes === 1 ? " Ojo: en enero la empresa calcula el % de IRPF del año nuevo. Si tu nómina trae otro %, ponlo en Ajustes (IRPF de este año) y vuelve a comparar." : "";
   const nom = nomina > 0 ? nomina : 0;
   const ban = banco > 0 ? banco : 0;
   const explica = (dif, otro) => dif < 0 ? " La " + otro + " es menor que la estimación. Antes de pensar que falta dinero, revisa los conceptos, las horas, los pluses que se cobran el mes siguiente, la turnicidad y el IRPF." : " La " + otro + " es mayor: falta algo por meter en la app, como horas extra, turnos de fin de semana o festivos.";
@@ -6407,7 +6416,7 @@ function contrasteNomina(calc, nomina, banco) {
       ok: ok,
       corto: ok ? "App = nómina" : "App y nómina: " + fmtSigned(d, 2) + " €",
       titulo: ok ? "La app cuadra con la nómina" : "La nómina y la app difieren en " + fmtEUR(Math.abs(d)),
-      detalle: ok ? "" : "Calculado " + fmtEUR(calc) + " · nómina " + fmtEUR(nom) + "." + explica(d, "nómina")
+      detalle: ok ? "" : "Calculado " + fmtEUR(calc) + " · nómina " + fmtEUR(nom) + "." + explica(d, "nómina") + notaIRPF
     });
   }
   if (ban) {
@@ -6427,7 +6436,7 @@ function contrasteNomina(calc, nomina, banco) {
         ok: ok,
         corto: ok ? "Cuadra con el banco" : "Banco: " + fmtSigned(d, 2) + " €",
         titulo: ok ? "El ingreso cuadra con lo calculado" : "El ingreso y la app difieren en " + fmtEUR(Math.abs(d)),
-        detalle: ok ? "" : "Calculado " + fmtEUR(calc) + " · ingresado " + fmtEUR(ban) + "." + explica(d, "cantidad ingresada").replace("La cantidad ingresada es", "Lo ingresado es") + " Apunta también el líquido de la nómina para saber si la diferencia viene de la nómina o del ingreso."
+        detalle: ok ? "" : "Calculado " + fmtEUR(calc) + " · ingresado " + fmtEUR(ban) + "." + explica(d, "cantidad ingresada").replace("La cantidad ingresada es", "Lo ingresado es") + notaIRPF + " Apunta también el líquido de la nómina para saber si la diferencia viene de la nómina o del ingreso."
       });
     }
   }
@@ -6466,7 +6475,7 @@ function PanelMes({ year, mes, res, exc, vac, heHoras, heManual, heImporte, ingr
   const irpf = res.dIrpf || 0;
   const bruto = res.bruto > 0 ? res.bruto : 1;
   const pct = v => Math.max(0, v / bruto * 100) + "%";
-  const cmpP = contrasteNomina(res.liquido, nomina, ingreso);
+  const cmpP = contrasteNomina(res.liquido, nomina, ingreso, mes);
   let estado = h("div", { style: { fontFamily: FS, fontSize: 11, color: C.gris, fontWeight: 600 } }, "Nómina e ingreso sin apuntar");
   if (cmpP.lineas.length) estado = h("div", { style: { fontFamily: FS, fontSize: 11.5, color: cmpP.alerta ? C.rojo : C.verde, fontWeight: 700 } }, cmpP.alerta ? "No cuadra · mira el contraste" : "✓ " + cmpP.resumen);
   /* Fichas */
